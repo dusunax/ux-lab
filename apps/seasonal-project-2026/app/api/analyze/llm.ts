@@ -1,0 +1,61 @@
+// 서버 전용: OpenRouter(OpenAI 호환 Chat Completions)로 문장마다 말을 뽑는다.
+// 이 파일은 Route Handler에서만 import한다. 키는 process.env에서만 읽고 응답에 담지 않는다.
+
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const TIMEOUT_MS = 20000;
+
+// LLM이 돌려준 그대로의 언급. 형식 검증은 클라이언트의 normalizeMentions(lib/analysis/graph.ts)가 한다.
+export type LlmMention = { label: string; type: string; surface?: string };
+
+const SYSTEM_PROMPT = `너는 한국어 회고 글에서 지식 그래프의 별(노드)이 될 말을 뽑는다.
+문장마다 의미 있는 명사·감정만 뽑고, 부사·동사·조사·대명사는 뽑지 않는다.
+
+type은 다섯 가지 중 하나다.
+- time: 1월~12월은 "3월"처럼, 날짜는 "25일"처럼, 계절·시기는 봄/여름/가을/겨울/연초/연말/상반기/하반기 중 하나로 쓴다.
+- emotion: 감정 이름을 명사로 쓴다(설렜다 → 설렘, 지쳤다 → 지침). 단어가 없어도 문장에 드러난 감정이면 뽑는다.
+  부정이면 "행복 없음"처럼 " 없음"을 붙인다. 괴로운 감정이 풀리면 후련함으로 쓴다.
+- person: 사람·관계(친구, 동생, 강사님).
+- place: 장소(경주, 천문대, 회사).
+- topic: 그 밖의 중요한 명사.
+
+label은 조사를 뗀 기본형이다. surface는 원문에 실제로 나온 어절을 그대로 쓴다(감정이 단어 없이 드러나면 생략).
+반드시 JSON만 답한다: {"sentences":[{"i":0,"mentions":[{"label":"망원경","type":"topic","surface":"망원경을"}]}]}`;
+
+export function llmConfig() {
+  const apiKey = process.env.OPENROUTER_API_KEY ?? '';
+  const model = process.env.LLM_MODEL ?? '';
+  const enabled = Boolean(apiKey && model);
+  return { apiKey, model, enabled };
+}
+
+function parseResponse(content: string, count: number): LlmMention[][] {
+  const json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  const result: LlmMention[][] = Array.from({ length: count }, () => []);
+  for (const s of json.sentences ?? []) {
+    if (Number.isInteger(s?.i) && s.i >= 0 && s.i < count && Array.isArray(s.mentions)) result[s.i] = s.mentions;
+  }
+  return result;
+}
+
+export async function analyzeWithLlm(sentences: string[], signal: AbortSignal): Promise<LlmMention[][]> {
+  const { apiKey, model } = llmConfig();
+  const response = await fetch(OPENROUTER_URL, {
+    method: 'POST',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: JSON.stringify({ sentences: sentences.map((text, i) => ({ i, text })) }) },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error(`LLM 요청 실패: ${response.status}`);
+  const data = await response.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') throw new Error('LLM 응답에 내용이 없다.');
+  return parseResponse(content, sentences.length);
+}

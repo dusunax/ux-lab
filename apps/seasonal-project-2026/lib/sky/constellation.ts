@@ -1,0 +1,391 @@
+// SVG 위에 직접 만든 힘 기반 레이아웃. 외부 라이브러리 없이 노드 100개 안팎을 다룬다.
+import type { Graph, GraphEdge, GraphNode, RelationType } from '../analysis/types';
+import { drawDialLayer, drawField, monthAngle, svgEl as el, type View } from './backdrop';
+
+const RING_RATIO = 0.4;
+// 고리 바깥 달 이름이 화면 밖으로 나가지 않게 남기는 여백, 위쪽 범례·통계 줄과 겹치지 않게 내리는 거리
+const DIAL_MARGIN = 44;
+const RING_OFFSET_Y = 10;
+// 이 반지름을 기준(1배)으로 별 사이 거리를 늘리고 줄인다
+const REFERENCE_RADIUS = 320;
+const SCALE_MIN = 0.5;
+const SCALE_MAX = 1.1;
+const INNER_LIMIT = 0.8;
+const REPULSE = 2600;
+const MIN_DISTANCE = 18;
+const LINK_BASE = 86;
+const LINK_SHRINK = 7;
+const LINK_MAX_WEIGHT = 4;
+const SPRING = 0.035;
+const GRAVITY = 0.0035;
+const WALL = 0.08;
+const DAMPING = 0.82;
+const ALPHA_DECAY = 0.985;
+const ALPHA_REHEAT = 0.7;
+const ALPHA_MIN = 0.008;
+const CLICK_TOLERANCE = 4;
+const SPAWN_JITTER = 30;
+const SPIKE_MIN_COUNT = 3;
+const SPIKE_LENGTH = 3.2;
+const TWINKLE_MIN_S = 1.8;
+const TWINKLE_SPREAD_S = 3;
+// 선 위 관계 이름. 고른(또는 가리킨) 별에 닿은 선에만 보인다.
+// 가장 큰 공개 지식그래프인 Wikidata의 속성 이름을 쓴다. 모두 "from 속성 to"로 읽힌다.
+//   participant(P710) · location(P276) · point in time(P585) · has cause(P828)
+const RELATION_WORDS: Record<RelationType, string> = {
+  with: 'participant', at: 'location', when: 'pointInTime', cause: 'hasCause',
+};
+const RELATION_TYPES = Object.keys(RELATION_WORDS) as RelationType[];
+
+// 화면 위 별: 그래프 별에 위치·속도·DOM을 더한다
+interface StarNode extends GraphNode {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fx: number | null;
+  fy: number | null;
+  el: SVGGElement;
+}
+
+interface Drag {
+  node: StarNode;
+  startX: number;
+  startY: number;
+  moved: boolean;
+}
+
+export type SelectHandler = (node: GraphNode | null, neighborIds: string[]) => void;
+
+export interface Constellation {
+  update(data: Graph): void;
+  select(id: string | null): void;
+}
+
+export function nodeRadius(count: number): number {
+  return 4 + Math.sqrt(count) * 3.6;
+}
+
+export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect: SelectHandler }): Constellation {
+  const layers = {
+    field: el('g', { class: 'field' }, svg),
+    ring: el('g', { class: 'ring' }, svg),
+    edges: el('g', { class: 'edges' }, svg),
+    edgeLabels: el('g', { class: 'edge-labels' }, svg),
+    nodes: el('g', { class: 'nodes' }, svg),
+  };
+  const nodes = new Map<string, StarNode>();
+  let edges: GraphEdge[] = [];
+  const edgeEls = new Map<string, SVGLineElement>();
+  const labelEls = new Map<string, SVGTextElement>();
+  const view: View = { w: 0, h: 0, cx: 0, cy: 0, r: 0, k: 1 };
+  let alpha = 0;
+  let frame = 0;
+  let drag: Drag | null = null;
+  let selected: string | null = null;
+
+  function ringPoint(month: number, radius = view.r) {
+    const a = monthAngle(month);
+    return { x: view.cx + Math.cos(a) * radius, y: view.cy + Math.sin(a) * radius };
+  }
+
+  function resize() {
+    const box = svg.getBoundingClientRect();
+    const short = Math.min(box.width, box.height);
+    Object.assign(view, { w: box.width, h: box.height, cx: box.width / 2, cy: box.height / 2 + RING_OFFSET_Y });
+    view.r = Math.max(0, Math.min(short * RING_RATIO, short / 2 - DIAL_MARGIN));
+    view.k = Math.min(SCALE_MAX, Math.max(SCALE_MIN, view.r / REFERENCE_RADIUS));
+    svg.setAttribute('viewBox', `0 0 ${view.w} ${view.h}`);
+    drawField(layers.field, view);
+    drawDialLayer(layers.ring, view);
+    markMonths();
+    nodes.forEach((n) => {
+      if (n.month) Object.assign(n, ringPoint(n.month));
+    });
+    reheat();
+  }
+
+  function neighborsOf(id: string): Set<string> {
+    const set = new Set([id]);
+    edges.forEach((e) => {
+      if (e.source === id) set.add(e.target);
+      if (e.target === id) set.add(e.source);
+    });
+    return set;
+  }
+
+  function highlight(id: string | null) {
+    const lit = id ? neighborsOf(id) : null;
+    svg.classList.toggle('has-focus', Boolean(lit));
+    nodes.forEach((n) => n.el.classList.toggle('lit', Boolean(lit?.has(n.id))));
+    edgeEls.forEach((line, key) => {
+      const [s, t] = key.split('|');
+      const on = Boolean(id) && (s === id || t === id);
+      line.classList.toggle('lit', on);
+      labelEls.get(key)?.classList.toggle('lit', on);
+    });
+  }
+
+  function select(id: string | null) {
+    selected = id;
+    nodes.forEach((n) => n.el.classList.toggle('selected', n.id === id));
+    highlight(id);
+    onSelect(id ? nodes.get(id) ?? null : null, id ? [...neighborsOf(id)].filter((x) => x !== id) : []);
+  }
+
+  function toLocal(event: PointerEvent) {
+    const matrix = svg.getScreenCTM()?.inverse() ?? new DOMMatrix();
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
+    return { x: point.x, y: point.y };
+  }
+
+  function bindNode(node: StarNode) {
+    node.el.addEventListener('pointerenter', () => { if (!drag) highlight(node.id); });
+    node.el.addEventListener('pointerleave', () => { if (!drag) highlight(selected); });
+    node.el.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        select(selected === node.id ? null : node.id);
+      }
+    });
+    node.el.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      const p = toLocal(event);
+      drag = { node, startX: p.x, startY: p.y, moved: false };
+      svg.setPointerCapture(event.pointerId);
+    });
+  }
+
+  svg.addEventListener('pointermove', (event) => {
+    if (!drag || drag.node.month) return;
+    const p = toLocal(event);
+    if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > CLICK_TOLERANCE) drag.moved = true;
+    Object.assign(drag.node, { fx: p.x, fy: p.y, x: p.x, y: p.y });
+    reheat(0.3);
+  });
+
+  svg.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const { node, moved } = drag;
+    drag = null;
+    node.fx = null;
+    node.fy = null;
+    if (!moved) select(selected === node.id ? null : node.id);
+  });
+
+  svg.addEventListener('pointerdown', () => { if (selected) select(null); });
+
+  function spawnPoint(data: Graph, id: string) {
+    const link = data.edges.find((e) => e.source === id || e.target === id);
+    const anchor = link && nodes.get(link.source === id ? link.target : link.source);
+    const base = anchor ?? { x: view.cx, y: view.cy };
+    return {
+      x: base.x + (Math.random() - 0.5) * SPAWN_JITTER * view.k * 2,
+      y: base.y + (Math.random() - 0.5) * SPAWN_JITTER * view.k * 2,
+    };
+  }
+
+  function createNodeEl(data: GraphNode): SVGGElement {
+    const g = el('g', { class: `node t-${data.type}`, tabindex: '0', role: 'button' });
+    const pop = el('g', { class: 'pop' }, g);
+    // 별 몸체(원·빛줄기)만 따로 묶어, 이름 글자와 상관없이 별 중심을 기준으로 줄이고 반짝이게 한다
+    const body = el('g', { class: 'body' }, pop);
+    body.style.setProperty('--twinkle-duration', `${(TWINKLE_MIN_S + Math.random() * TWINKLE_SPREAD_S).toFixed(2)}s`);
+    body.style.setProperty('--twinkle-delay', `${(-Math.random() * TWINKLE_SPREAD_S).toFixed(2)}s`);
+    el('circle', { class: 'halo' }, body);
+    el('path', { class: 'spikes' }, body);
+    el('circle', { class: 'core' }, body);
+    el('text', { class: 'label', dy: '0.32em' }, pop);
+    layers.nodes.appendChild(g);
+    return g;
+  }
+
+  function paintNode(node: StarNode) {
+    const r = nodeRadius(node.count);
+    const [halo, core] = node.el.querySelectorAll('circle');
+    halo.setAttribute('r', String(r * 2.2));
+    core.setAttribute('r', String(r));
+    const spike = r * SPIKE_LENGTH;
+    node.el.querySelector('.spikes')?.setAttribute('d', node.count >= SPIKE_MIN_COUNT
+      ? `M${-spike} 0H${spike}M0 ${-spike}V${spike}` : '');
+    const label = node.el.querySelector('text');
+    if (label) {
+      label.textContent = node.label;
+      label.setAttribute('x', String(r + 6));
+    }
+    node.el.classList.toggle('faint', node.count < 2 && node.type === 'topic');
+    node.el.classList.toggle('month', Number.isInteger(node.month));
+    node.el.setAttribute('aria-label', `${node.label}, ${node.count}번 언급`);
+  }
+
+  function syncNodes(data: Graph) {
+    const nextIds = new Set(data.nodes.map((n) => n.id));
+    nodes.forEach((n, id) => {
+      if (!nextIds.has(id)) {
+        n.el.remove();
+        nodes.delete(id);
+      }
+    });
+    data.nodes.forEach((d) => {
+      const prev = nodes.get(d.id);
+      if (prev) {
+        Object.assign(prev, d);
+        paintNode(prev);
+        return;
+      }
+      const pos = d.month ? ringPoint(d.month) : spawnPoint(data, d.id);
+      const node: StarNode = { ...d, ...pos, vx: 0, vy: 0, fx: null, fy: null, el: createNodeEl(d) };
+      nodes.set(d.id, node);
+      bindNode(node);
+      paintNode(node);
+    });
+  }
+
+  // 관계 종류를 선 모양으로 표시한다. 관계가 없는(같은 문장에 나오기만 한) 선은 처음 그대로 둔다.
+  function paintRelation(line: SVGLineElement, edge: GraphEdge) {
+    const type = edge.relation?.type ?? null;
+    RELATION_TYPES.forEach((t) => line.classList.toggle(`rel-${t}`, t === type));
+    // 점선 무늬는 실제 길이(px)로 그려야 해서, 관계 선은 pathLength(그려지는 애니메이션용)를 뗀다
+    if (type) line.removeAttribute('pathLength');
+    else line.setAttribute('pathLength', '1');
+    if (type && edge.relation) line.dataset.from = edge.relation.from;
+    else delete line.dataset.from;
+
+    let label = labelEls.get(edge.id);
+    if (!type) return;
+    if (!label) {
+      label = el('text', { class: 'edge-label', dy: '0.35em' }, layers.edgeLabels);
+      labelEls.set(edge.id, label);
+    }
+    label.textContent = RELATION_WORDS[type];
+    label.dataset.rel = type;
+  }
+
+  function syncEdges(data: Graph) {
+    edges = data.edges;
+    const nextIds = new Set(edges.map((e) => e.id));
+    edgeEls.forEach((line, id) => {
+      if (!nextIds.has(id)) {
+        line.remove();
+        edgeEls.delete(id);
+      }
+    });
+    labelEls.forEach((label, id) => {
+      const edge = edges.find((e) => e.id === id);
+      if (!edge?.relation) {
+        label.remove();
+        labelEls.delete(id);
+      }
+    });
+    edges.forEach((e) => {
+      const line = edgeEls.get(e.id) ?? el('line', { class: 'edge', pathLength: '1' }, layers.edges);
+      edgeEls.set(e.id, line);
+      line.style.strokeWidth = `${Math.min(e.weight, LINK_MAX_WEIGHT) * 0.6 + 0.4}px`;
+      // 범례 필터가 양 끝 별의 종류로 선을 고를 수 있게 남긴다
+      line.dataset.types = `${nodes.get(e.source)?.type ?? ''} ${nodes.get(e.target)?.type ?? ''}`;
+      paintRelation(line, e);
+    });
+  }
+
+  function applyForces() {
+    const list = [...nodes.values()];
+    for (let i = 0; i < list.length; i += 1) {
+      for (let j = i + 1; j < list.length; j += 1) {
+        const a = list[i];
+        const b = list[j];
+        const dx = b.x - a.x || 0.01;
+        const dy = b.y - a.y || 0.01;
+        const d = Math.max(Math.hypot(dx, dy), MIN_DISTANCE);
+        const f = ((REPULSE * view.k * view.k) / (d * d)) * alpha;
+        a.vx -= (dx / d) * f; a.vy -= (dy / d) * f;
+        b.vx += (dx / d) * f; b.vy += (dy / d) * f;
+      }
+    }
+    edges.forEach((e) => {
+      const a = nodes.get(e.source);
+      const b = nodes.get(e.target);
+      if (!a || !b) return;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const length = (LINK_BASE - Math.min(e.weight, LINK_MAX_WEIGHT) * LINK_SHRINK) * view.k;
+      const f = (d - length) * SPRING * alpha;
+      a.vx += (dx / d) * f; a.vy += (dy / d) * f;
+      b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+    });
+  }
+
+  function integrate() {
+    const limit = view.r * INNER_LIMIT;
+    nodes.forEach((n) => {
+      if (n.month) return Object.assign(n, ringPoint(n.month));
+      if (n.fx != null && n.fy != null) return Object.assign(n, { x: n.fx, y: n.fy, vx: 0, vy: 0 });
+      n.vx += (view.cx - n.x) * GRAVITY * alpha;
+      n.vy += (view.cy - n.y) * GRAVITY * alpha;
+      const dx = n.x - view.cx;
+      const dy = n.y - view.cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > limit) {
+        n.vx -= (dx / dist) * (dist - limit) * WALL;
+        n.vy -= (dy / dist) * (dist - limit) * WALL;
+      }
+      n.vx *= DAMPING; n.vy *= DAMPING;
+      n.x += n.vx; n.y += n.vy;
+      return n;
+    });
+  }
+
+  function render() {
+    nodes.forEach((n) => n.el.setAttribute('transform', `translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`));
+    edgeEls.forEach((line, id) => {
+      const [s, t] = id.split('|');
+      // 방향 있는 관계는 from 쪽에서 출발하게 그려, 흐르는 점선이 원인 → 결과로 움직이게 한다
+      const reversed = line.dataset.from === t;
+      const a = nodes.get(reversed ? t : s);
+      const b = nodes.get(reversed ? s : t);
+      if (!a || !b) return;
+      line.setAttribute('x1', a.x.toFixed(1)); line.setAttribute('y1', a.y.toFixed(1));
+      line.setAttribute('x2', b.x.toFixed(1)); line.setAttribute('y2', b.y.toFixed(1));
+      const label = labelEls.get(id);
+      if (label) {
+        label.setAttribute('x', ((a.x + b.x) / 2).toFixed(1));
+        label.setAttribute('y', ((a.y + b.y) / 2).toFixed(1));
+      }
+    });
+  }
+
+  function tick() {
+    applyForces();
+    integrate();
+    render();
+    alpha *= ALPHA_DECAY;
+    frame = alpha > ALPHA_MIN || drag ? requestAnimationFrame(tick) : 0;
+  }
+
+  function reheat(value = ALPHA_REHEAT) {
+    alpha = Math.max(alpha, value);
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+
+  // 언급된 달은 고리 위 달 이름을 밝힌다. 별 자체에는 라벨을 다시 붙이지 않는다.
+  function markMonths() {
+    layers.ring.querySelectorAll<SVGTextElement>('.ring-label').forEach((label) => {
+      label.classList.toggle('active', nodes.has(`${label.dataset.month}월`));
+    });
+  }
+
+  function update(data: Graph) {
+    syncNodes(data);
+    markMonths();
+    syncEdges(data);
+    if (selected && !nodes.has(selected)) select(null);
+    else if (selected) select(selected);
+    render();
+    reheat();
+  }
+
+  new ResizeObserver(resize).observe(svg);
+  resize();
+
+  return { update, select };
+}

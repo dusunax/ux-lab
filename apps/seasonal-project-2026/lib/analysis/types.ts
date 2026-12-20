@@ -1,0 +1,72 @@
+// 분석 계약. 엔진(규칙·LLM)은 "문장 배열 → 문장별 언급 배열"만 책임진다.
+
+export const MENTION_TYPES = ['time', 'emotion', 'person', 'place', 'topic'] as const;
+export type MentionType = (typeof MENTION_TYPES)[number];
+
+// 문장 안에서 맡은 역할. with(함께한 사람) | at(장소) | cause(감정의 이유)
+export const ROLES = ['with', 'at', 'cause'] as const;
+export type Role = (typeof ROLES)[number];
+
+// 선 위 관계. 역할 셋에 같은 문장의 시간(when)을 더한다.
+export type RelationType = Role | 'when';
+
+export interface Mention {
+  // 별 이름. 같은 label은 엔진이 달라도 같은 별이 된다(위치가 유지된다).
+  label: string;
+  type: MentionType;
+  // 원문에 실제로 나온 꼴. 상세 패널에서 문장 강조에 쓴다.
+  surface?: string;
+  role?: Role;
+}
+
+export interface Relation {
+  type: RelationType;
+  from: string;
+  to: string;
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: MentionType;
+  // 시간 별의 고리 위치(월 단위). 날짜처럼 고정하지 않는 시간은 undefined.
+  month?: number;
+  count: number;
+  order: number;
+  sentences: Set<number>;
+  surfaces: Set<string>;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  weight: number;
+  relations: Relation[];
+  // 선 하나에 관계가 여럿이면 대표 하나를 그린다
+  relation?: Relation | null;
+}
+
+export interface Graph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  sentences: string[];
+}
+
+export interface AnalyzeOptions {
+  signal?: AbortSignal;
+}
+
+// 엔진 응답은 믿지 않고 normalizeMentions로 다듬으므로 unknown으로 받는다
+export interface Engine {
+  id: string;
+  name: string;
+  analyze(sentences: string[], options?: AnalyzeOptions): unknown;
+}
+
+export interface AnalyzeStatus {
+  engine: string;
+  refined: number;
+  total: number;
+  pending: boolean;
+}

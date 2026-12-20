@@ -1,0 +1,354 @@
+/* 조종 패널: 무광 검정 패널 + 알루미늄 테두리 + 황동 토글(위 = 켜짐)
+   참고: Lick Observatory Tauchmann 22-inch 망원경 컨트롤 박스 */
+.control-box {
+  position: relative;
+  align-self: flex-start;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.9rem;
+  padding: 0.75rem 1rem 0.6rem 0.8rem;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.025) 0 1px, transparent 1.5px) 0 0 / 5px 5px,
+    linear-gradient(180deg, #17171a, #0e0e10);
+  border: 3px solid transparent;
+  border-image: linear-gradient(135deg, #dfe3e8, #7b8189 35%, #c9ced4 55%, #5f646b) 1;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+.screw {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e4e7eb, #6d7279 70%);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
+}
+.screw::after {
+  content: '';
+  position: absolute;
+  inset: 3px 1px;
+  background: rgba(30, 30, 34, 0.8);
+  transform: rotate(35deg);
+}
+.screw:nth-child(1) { top: 4px; left: 4px; }
+.screw:nth-child(2) { top: 4px; right: 4px; }
+.screw:nth-child(3) { bottom: 4px; left: 4px; }
+.screw:nth-child(4) { bottom: 4px; right: 4px; }
+
+.toggle-switch {
+  position: relative;
+  width: 78px;
+  height: 100px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.toggle-switch:hover { background: none; }
+
+/* 스위치 이름: 패널에 붙인 엠보싱 라벨 테이프 */
+.plate {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  rotate: -1deg;
+  padding: 2px 7px 3px;
+  white-space: nowrap;
+  font: 700 11px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: #f4f2ec;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.15);
+  background: linear-gradient(180deg, #2a2a2e, #111114 55%, #1c1c20);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.engrave {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  font: 700 9px var(--font-mono);
+  letter-spacing: 0.14em;
+  color: rgba(236, 233, 226, 0.35);
+  transition: color 0.2s, text-shadow 0.2s;
+}
+.engrave.on { top: 28px; }
+.engrave.off { bottom: 0; }
+/* 지금 상태 쪽 각인에 불이 들어온다 */
+.toggle-switch[aria-checked='true'] .engrave.on,
+.toggle-switch[aria-checked='false'] .engrave.off { color: #f4f2ec; text-shadow: 0 0 6px rgba(244, 242, 236, 0.5); }
+
+.nut {
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  width: 22px;
+  height: 22px;
+  translate: -50% -50%;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+  background: radial-gradient(circle, #3b2a12 0 3px, #d9b460 3.5px 5px, #8a6427 6px, #f0d48e 9px, #9b7330 11px);
+}
+
+.bat {
+  position: absolute;
+  left: calc(50% - 4.5px);
+  top: 42px;
+  width: 9px;
+  height: 22px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(90deg, #5c3f15, #f6dc98 35%, #b98d3c 62%, #4e3511);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6);
+  transform-origin: 50% 100%;
+  transform: rotate(180deg) scaleY(0.82);
+  transition: transform 0.16s cubic-bezier(0.5, 1.8, 0.5, 1);
+}
+.toggle-switch[aria-checked='true'] .bat { transform: rotate(0deg) scaleY(0.82); }
+.toggle-switch:active .bat { filter: brightness(1.15); }
+.toggle-switch:focus-visible { outline: 2px solid var(--time); outline-offset: 2px; }
+
+.toggle-switch:disabled { cursor: default; }
+
+/* 열쇠 자물쇠: 크롬 실린더, 열쇠 구멍이 12시(OFF)에서 3시(ON)로 돈다 */
+.lock-col {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 52px;
+}
+
+.lock {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.lock:hover { background: none; }
+.lock:focus-visible { outline: 2px solid var(--time); outline-offset: 2px; }
+
+.mark {
+  position: absolute;
+  font: 700 7px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: rgba(236, 233, 226, 0.35);
+  transition: color 0.2s;
+}
+.mark.off { top: -2px; left: 50%; translate: -50% 0; }
+.mark.on { right: -4px; top: 50%; translate: 0 -50%; }
+.control-box[data-state='locked'] .mark.off,
+.control-box:not([data-state='locked']) .mark.on { color: #f4f2ec; }
+
+.cylinder {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #9aa0a8 0 9px, #3b3e44 9.5px 10.5px, #e7eaee 11px, #7f858d 13px, #2b2d31 15px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+.turn {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.3s cubic-bezier(0.4, 1.4, 0.5, 1);
+}
+.control-box:not([data-state='locked']) .turn { transform: rotate(90deg); transition-delay: 0.25s; }
+
+.keyway {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 12px;
+  translate: -50% -50%;
+  border-radius: 1px;
+  background: #111214;
+}
+
+/* 꽂힌 열쇠 머리: 정면에서 보면 납작한 황동 판이 옆으로 선다 */
+.bow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 26px;
+  translate: -50% -50%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #5c3f15, #f6dc98 40%, #b98d3c 70%, #4e3511);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transform: scale(1.6);
+  transition: opacity 0.2s, transform 0.25s ease-out;
+}
+.control-box:not([data-state='locked']) .bow { opacity: 1; transform: scale(1); }
+
+/* 패널 위에 놓인 열쇠. 호버하면 살짝 들려 그림자가 멀어진다 */
+.key-rest {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 58px;
+  cursor: pointer;
+}
+.key-svg {
+  rotate: -12deg;
+  filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.7));
+  transition: transform 0.22s ease, filter 0.22s ease, opacity 0.25s ease;
+}
+.key-rest:hover .key-svg {
+  transform: translate(-1px, -3px) scale(1.06);
+  filter: drop-shadow(4px 8px 4px rgba(0, 0, 0, 0.5));
+}
+/* 꽂으면 들어 올려 자물쇠로 옮겨 간 것처럼 사라진다 */
+.control-box:not([data-state='locked']) .key-svg { opacity: 0; transform: translate(4px, -22px) scale(1.15); }
+.control-box:not([data-state='locked']) .key-rest { cursor: default; pointer-events: none; }
+
+/* 네모난 유리 케이스: 윗면 + 네 옆벽. 먼 쪽 경첩을 축으로 가까운 쪽이 우리 쪽으로 들려 젖혀진다 */
+.switch-bay {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  perspective: 620px;
+  perspective-origin: 50% 45%;
+}
+
+.glass-cover {
+  --depth: 12px;
+  position: absolute;
+  inset: -6px -7px -5px;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-style: preserve-3d;
+  transform-origin: 50% 0 0;
+  transition: transform 0.8s cubic-bezier(0.32, 0.9, 0.3, 1.04);
+  cursor: pointer;
+}
+.glass-cover:hover { background: none; }
+.glass-cover > span { pointer-events: none; }
+.glass-cover[aria-disabled='true'] { cursor: not-allowed; }
+.glass-cover:focus-visible { outline: 2px solid var(--time); outline-offset: 3px; }
+.control-box[data-state='open'] .glass-cover { transform: rotateX(112deg); }
+
+.glass-face {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(var(--depth));
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 3px;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 32%, transparent 48%, rgba(255, 255, 255, 0.06) 70%, rgba(255, 255, 255, 0.14)),
+    rgba(190, 215, 235, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 12px rgba(190, 215, 235, 0.08);
+  transition: background-color 0.2s;
+}
+.glass-cover:hover .glass-face { background-color: rgba(190, 215, 235, 0.1); }
+
+.glass-wall {
+  position: absolute;
+  background: linear-gradient(rgba(210, 230, 245, 0.16), rgba(210, 230, 245, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.glass-wall.top { left: 0; right: 0; top: 0; height: var(--depth); transform-origin: 50% 0; transform: rotateX(90deg); }
+.glass-wall.bottom { left: 0; right: 0; bottom: 0; height: var(--depth); transform-origin: 50% 100%; transform: rotateX(-90deg); }
+.glass-wall.left { top: 0; bottom: 0; left: 0; width: var(--depth); transform-origin: 0 50%; transform: rotateY(-90deg); }
+.glass-wall.right { top: 0; bottom: 0; right: 0; width: var(--depth); transform-origin: 100% 50%; transform: rotateY(90deg); }
+
+.hinge {
+  position: absolute;
+  z-index: 3;
+  top: -9px;
+  pointer-events: none;
+  width: 14px;
+  height: 6px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e4e7eb, #6d7279);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.hinge.left { left: 3px; }
+.hinge.right { right: 3px; }
+
+.lift-tab {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  padding: 1px 6px;
+  font: 700 7px var(--font-mono);
+  letter-spacing: 0.14em;
+  color: rgba(244, 242, 236, 0.8);
+  background: rgba(190, 215, 235, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+}
+
+.nudge { animation: nudge 0.45s ease-in-out; }
+
+@keyframes nudge {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -3px 0; }
+  40% { translate: 3px 0; }
+  60% { translate: -2px 0; }
+  80% { translate: 2px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge { animation: none; }
+  .glass-cover, .turn, .bow, .key-svg { transition: none; }
+}
+
+/* 관측 이름표: 패널에 박힌 기계식 글자창 */
+.year-counter {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  cursor: text;
+}
+.counter-window {
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  translate: -50% 0;
+  display: block;
+  padding: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #5f646b, #c9ced4 45%, #7b8189);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.counter-window input {
+  display: block;
+  width: 90px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  /* 숫자 바퀴가 가운데서 나뉘는 줄과 위아래 그늘 */
+  background:
+    linear-gradient(180deg, transparent calc(50% - 0.5px), rgba(0, 0, 0, 0.7) calc(50% - 0.5px), rgba(0, 0, 0, 0.7) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(180deg, #050506, #1d1d21 30%, #1d1d21 70%, #050506);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
+  font: 700 14px/1 var(--font-mono);
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #f4f2ec;
+  caret-color: var(--accent);
+}
+.counter-window input:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+.counter-window input:disabled { color: rgba(244, 242, 236, 0.55); cursor: not-allowed; }
+.engrave.counter-hint { bottom: 0; }
+
+/* 일지가 좁으면 패널 전체를 줄여 칸 안에 맞춘다(패널 폭은 약 381px) */
+@container (max-width: 380px) { .control-box { zoom: 0.88; } }
+@container (max-width: 335px) { .control-box { zoom: 0.76; } }
+@container (max-width: 289px) { .control-box { zoom: 0.64; } }

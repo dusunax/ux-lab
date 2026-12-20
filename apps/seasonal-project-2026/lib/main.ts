@@ -1,0 +1,146 @@
+// 화면 동작을 한데 잇는다. 마크업은 app/observatory.tsx가 그린다.
+import { createAnalyzer } from './analysis/analyzer';
+import { connectLlmEngine } from './analysis/engines/llm';
+import { rulesEngine } from './analysis/engines/rules';
+import type { Graph } from './analysis/types';
+import { $ } from './dom';
+import { SAMPLE } from './sample';
+import { createConstellation } from './sky/constellation';
+import { readStored, store, STORAGE_KEYS } from './storage';
+import { createConfirm, type ConfirmCopy } from './ui/confirm';
+import { createDetail } from './ui/detail';
+import { initDrawer, initFullscreen, initResizeHandle } from './ui/layout';
+import { bindSwitch, initPanel } from './ui/panel';
+import { createStats } from './ui/stats';
+import { initTargetLabel } from './ui/targetLabel';
+
+const MAX_CHARS = 10000; // textarea의 maxLength와 같다
+const DEBOUNCE_MS = 260;
+
+const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
+  sample: { title: '예시로 바꿀까?', lines: ['지금 쓴 글이 예시 글로 바뀐다.', '지금 글은 되돌릴 수 없다.'], ok: '교체' },
+  clear: { title: '일지를 모두 지울까?', lines: ['쓴 글과 밤하늘의 별이 모두 사라진다.', '지운 글은 되돌릴 수 없다.'], ok: '모두 지우기' },
+};
+
+// 핫 리로드는 모듈을 다시 실행해 모듈 변수가 초기화되므로, 시작 표시는 문서에 남긴다.
+function alreadyStarted(): boolean {
+  const root = document.documentElement;
+  if (root.dataset.observatory !== 'started') {
+    root.dataset.observatory = 'started';
+    return false;
+  }
+  // 개발 중 핫 리로드: 같은 화면에 두 번 붙이지 않고 새 코드로 다시 불러온다
+  if (process.env.NODE_ENV !== 'production') window.location.reload();
+  return true;
+}
+
+function initLegend(sky: SVGSVGElement) {
+  const legend = $('.legend');
+  legend.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-filter]');
+    if (!button) return;
+    const next = button.getAttribute('aria-pressed') === 'true' ? null : button.dataset.filter ?? null;
+    legend.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === next)));
+    legend.classList.toggle('filtering', Boolean(next));
+    if (next) sky.dataset.filter = next;
+    else delete sky.dataset.filter;
+  });
+}
+
+export function startApp() {
+  if (alreadyStarted()) return;
+
+  const input = $<HTMLTextAreaElement>('#journal');
+  const sky = $<SVGSVGElement>('#sky');
+  const charCount = $('#char-count');
+  let latest: Graph = { nodes: [], edges: [], sentences: [] };
+
+  const constellation = createConstellation(sky, {
+    onSelect: (node, neighborIds) => renderDetail(node, neighborIds),
+  });
+  const pick = (id: string | null) => constellation.select(id);
+  const renderDetail = createDetail({ getGraph: () => latest, onPick: pick });
+  const analyzer = createAnalyzer({
+    fast: rulesEngine,
+    onResult(graph, status) {
+      latest = graph;
+      constellation.update(graph);
+      renderStats(graph, status);
+    },
+  });
+  const renderStats = createStats({ onPick: pick, hasDeep: () => analyzer.hasDeep });
+
+  function renderCount() {
+    const count = input.value.length; // maxLength와 같은 기준(UTF-16)으로 센다
+    charCount.textContent = count ? `${count.toLocaleString('ko-KR')} / ${MAX_CHARS.toLocaleString('ko-KR')}자` : '';
+    charCount.classList.toggle('full', count >= MAX_CHARS);
+  }
+
+  function refresh() {
+    renderCount();
+    analyzer.update(input.value);
+    store(STORAGE_KEYS.journal, input.value);
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  input.addEventListener('input', () => {
+    renderCount();
+    clearTimeout(timer);
+    timer = setTimeout(refresh, DEBOUNCE_MS);
+  });
+
+  // 글이 비어 있으면 묻지 않고 바로 한다
+  const confirmThen = createConfirm();
+  function replaceText(text: string) {
+    input.value = text;
+    if (!text) pick(null);
+    refresh();
+    input.focus();
+  }
+  $('#sample').addEventListener('click', (event) => {
+    if (input.value === SAMPLE) return input.focus(); // 이미 예시 글이면 바꿀 것이 없다
+    const action = () => replaceText(SAMPLE);
+    if (!input.value.trim()) return action();
+    return confirmThen(CONFIRMS.sample, event.currentTarget as HTMLElement, action);
+  });
+  $('#clear').addEventListener('click', (event) => {
+    const action = () => replaceText('');
+    if (!input.value.trim()) return action();
+    return confirmThen(CONFIRMS.clear, event.currentTarget as HTMLElement, action);
+  });
+
+  initLegend(sky);
+  initResizeHandle($('.layout'), $('#resize-handle'));
+  const drawer = initDrawer({ paper: $('#paper'), body: $('#paper-body'), handle: $('#drawer-handle'), scrim: $('#drawer-scrim') });
+  // 빈 하늘 문구를 누르면 일지에 바로 쓰게 한다(모바일은 서랍부터 연다)
+  $('.empty-text').addEventListener('click', () => {
+    drawer.open();
+    input.focus();
+  });
+
+  const targetInput = $<HTMLInputElement>('#year-input');
+  initPanel({
+    box: $('#panel'),
+    lock: $('#panel-lock'),
+    hook: $('#panel-hook'),
+    cover: $('#panel-cover'),
+    controls: [...document.querySelectorAll<HTMLButtonElement>('#panel .toggle-switch'), targetInput],
+  });
+  initTargetLabel(targetInput, sky);
+  bindSwitch($('#redlight'), (on) => document.body.classList.toggle('red-light', on));
+  bindSwitch($('#labels'), (on) => sky.classList.toggle('hide-labels', !on));
+
+  $('#detail-close').addEventListener('click', () => pick(null));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') pick(null);
+  });
+  initFullscreen($('.sky-wrap'), $('#fullscreen'));
+
+  input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
+  refresh();
+
+  // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
+  connectLlmEngine().then((engine) => {
+    if (engine) analyzer.setDeep(engine);
+  });
+}
