@@ -9,6 +9,7 @@ import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
 import { readStored, store, STORAGE_KEYS } from './storage';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
+import { currentUser } from './model/user';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
 import { createDetail } from './ui/detail';
@@ -51,6 +52,7 @@ function initLegend(sky: SVGSVGElement) {
 }
 
 export function startApp() {
+  currentUser(); // 임시 사용자 id를 처음 방문 때 만들어 둔다(로그인 전까지 모든 저장값의 주인)
   if (alreadyStarted()) return;
 
   const input = $<HTMLTextAreaElement>('#journal');
