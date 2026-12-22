@@ -264,6 +264,62 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .sky-btn[aria-pressed='true'] .icon-on { display: block; }
 #sound[aria-pressed='true'] { color: var(--accent); }
 .sky-btn[hidden] { display: none; }
+.sky-btn circle { fill: currentColor; stroke: none; }
+#clist-btn[aria-expanded='true'] { color: var(--accent); border-color: rgba(240, 214, 143, 0.5); }
+
+/* 별자리 목록: 밤하늘 버튼 줄 바로 위에 열린다 */
+.clist {
+  position: absolute;
+  left: 1.5rem;
+  bottom: calc(1.5rem + 44px);
+  z-index: 2;
+  width: min(300px, calc(100% - 3rem));
+  max-height: min(360px, calc(100% - 10rem));
+  overflow: auto;
+  padding: 0.8rem 1rem 1rem;
+  background: rgba(8, 10, 20, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(201, 168, 106, 0.22);
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px rgba(8, 10, 20, 0.6), 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+.clist[hidden] { display: none; }
+.clist header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.clist h2 { margin: 0; font: 400 0.7rem var(--font-mono); letter-spacing: 0.2em; color: rgba(201, 168, 106, 0.75); }
+.clist header button { background: none; border: 0; padding: 0.25rem; color: var(--star); cursor: pointer; }
+.clist header svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.6; display: block; }
+.clist-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.clist-items li { display: flex; align-items: center; gap: 0.4rem; border-left: 2px solid var(--c); }
+.clist-items li.absent { opacity: 0.45; }
+.clist-pick {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.clist-pick:hover:not(:disabled) { background: rgba(242, 205, 115, 0.08); }
+.clist-pick:disabled { cursor: default; }
+.clist-pick strong { font: 400 0.95rem var(--font-title); letter-spacing: 0.1em; color: var(--accent); }
+.clist-meta { font: 0.68rem var(--font-mono); color: rgba(241, 236, 226, 0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clist-remove {
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid rgba(228, 217, 200, 0.18);
+  border-radius: 999px;
+  background: none;
+  color: rgba(241, 236, 226, 0.55);
+  font: 0.66rem var(--font-mono);
+  cursor: pointer;
+}
+.clist-remove:hover { border-color: rgba(232, 120, 110, 0.85); color: rgb(232, 120, 110); }
+.clist-empty { margin: 0.2rem 0 0; font-size: 0.8rem; line-height: 1.6; color: rgba(241, 236, 226, 0.55); }
+.clist-empty[hidden] { display: none; }
 .sky-wrap:fullscreen { width: 100vw; height: 100vh; }
 
 /* 렌즈 바깥은 경통 안쪽처럼 어둡게 */
@@ -440,6 +496,25 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 }
 #sky.has-focus .edge-label.lit { opacity: 1; }
 
+/* 이름 지은 별자리: 선을 놋쇠빛 실선으로 잇고, 별자리 가운데에 이름을 은은하게 띄운다 */
+#sky .edge.cline { stroke: rgba(242, 205, 115, 0.38); stroke-dasharray: none; }
+.constellation-name {
+  font: 400 15px var(--font-title);
+  letter-spacing: 0.3em;
+  fill: rgba(242, 205, 115, 0.55);
+  stroke: rgba(6, 8, 16, 0.85);
+  stroke-width: 4px;
+  paint-order: stroke;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: opacity 0.3s;
+}
+.constellation-name:active { cursor: grabbing; }
+#sky.has-focus .constellation-name { opacity: 0.35; }
+
 .legend, .stats, .detail { z-index: 1; }
 
 .legend {
@@ -564,9 +639,40 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .detail[hidden] { display: none; }
 .detail header { display: flex; justify-content: space-between; align-items: flex-start; }
 .detail-kicker { margin: 0 0 0.2rem; font: 400 0.68rem var(--font-mono); letter-spacing: 0.2em; color: rgba(201, 168, 106, 0.7); }
+.detail-id { margin-left: 0.5em; letter-spacing: 0.06em; color: rgba(241, 236, 226, 0.6); }
+.detail-id::before { content: '·'; margin-right: 0.5em; color: rgba(201, 168, 106, 0.5); }
 .detail h2 { margin: 0; font: 400 1.5rem var(--font-title); color: var(--c); text-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
 .detail h3 { margin: 1rem 0 0.5rem; font: 400 0.7rem var(--font-mono); letter-spacing: 0.16em; color: rgba(201, 168, 106, 0.7); }
 .detail .meta { margin: 0.25rem 0 0.8rem; font: 0.74rem var(--font-mono); color: rgba(241, 236, 226, 0.5); }
+.cname { margin: -0.3rem 0 0.9rem; }
+.cname-show { display: flex; align-items: center; gap: 0.6rem; margin: 0; }
+.cname-show[hidden], .cname-form[hidden] { display: none; }
+.cname-text { font: 400 1rem var(--font-title); letter-spacing: 0.12em; color: var(--accent); }
+.cname-show:not(.named) .cname-text { display: none; }
+.cname-edit,
+.cname-form button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid rgba(201, 168, 106, 0.35);
+  border-radius: 999px;
+  background: none;
+  color: rgba(241, 236, 226, 0.75);
+  font: 0.72rem var(--font-mono);
+  cursor: pointer;
+}
+.cname-edit:hover, .cname-form button:hover { border-color: var(--accent); color: var(--accent); }
+.cname-form { display: flex; gap: 0.4rem; align-items: center; }
+.cname-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(201, 168, 106, 0.45);
+  border-radius: 4px;
+  background: rgba(3, 4, 8, 0.6);
+  color: var(--ink);
+  font: 0.9rem var(--font-title);
+}
+.cname-form input:focus { outline: none; border-color: var(--accent); }
+.cname-form button[type='submit'] { border-color: var(--accent); color: var(--accent); }
 .detail button#detail-close { background: none; border: 0; padding: 0.25rem; color: var(--star); }
 .detail button#detail-close svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.6; display: block; }
 .sentences p {
@@ -670,6 +776,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); transition: bottom 0.25s ease; }
   /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */
   .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
+  .clist { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); max-height: calc(100% - 64px - 11rem); }
   .detail { bottom: calc(64px + 0.75rem); max-height: calc(100% - 64px - 6rem - 44px); }
   /* 좁은 화면에서는 별과 이름을 줄여 겹침을 덜어 준다 */
   .node .body { scale: 0.7; }

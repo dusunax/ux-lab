@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   journal: 'year-constellation-2026',
   target: 'year-constellation-2026:year',
   paperWidth: 'year-constellation-2026:paper-width',
+  constellations: 'year-constellation-2026:constellations',
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
