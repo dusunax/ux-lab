@@ -667,8 +667,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   h1 { font-size: 2.1rem; }
   .legend { left: 1rem; right: 1rem; justify-content: flex-start; top: 1rem; }
   .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: none; }
-  .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); }
-  .detail { bottom: calc(64px + 0.75rem); max-height: calc(100% - 64px - 6rem); }
+  .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); transition: bottom 0.25s ease; }
+  /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */
+  .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
+  .detail { bottom: calc(64px + 0.75rem); max-height: calc(100% - 64px - 6rem - 44px); }
   /* 좁은 화면에서는 별과 이름을 줄여 겹침을 덜어 준다 */
   .node .body { scale: 0.7; }
   .node .label { font-size: 11px; translate: -4px 0; }
