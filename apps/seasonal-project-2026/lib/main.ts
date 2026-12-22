@@ -1,4 +1,5 @@
 // 화면 동작을 한데 잇는다. 마크업은 app/observatory.tsx가 그린다.
+import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
 import { connectLlmEngine } from './analysis/engines/llm';
 import { rulesEngine } from './analysis/engines/rules';
@@ -54,15 +55,28 @@ export function startApp() {
   const sky = $<SVGSVGElement>('#sky');
   const charCount = $('#char-count');
   let latest: Graph = { nodes: [], edges: [], sentences: [] };
+  const ambient = createAmbient();
+  // 그래프가 바뀌면 같은 별을 다시 고르므로, 고른 별이 바뀔 때만 울린다
+  let soundedId: string | null = null;
+  let primed = false;
 
   const constellation = createConstellation(sky, {
-    onSelect: (node, neighborIds) => renderDetail(node, neighborIds),
+    onSelect: (node, neighborIds) => {
+      renderDetail(node, neighborIds);
+      if (node && node.id !== soundedId) ambient.star(node.type, node.label);
+      soundedId = node?.id ?? null;
+    },
   });
   const pick = (id: string | null) => constellation.select(id);
   const renderDetail = createDetail({ getGraph: () => latest, onPick: pick });
   const analyzer = createAnalyzer({
     fast: rulesEngine,
     onResult(graph, status) {
+      // 저장된 글을 처음 불러올 때가 아니라, 쓰는 동안 새로 뜬 별만 울린다
+      if (primed) {
+        const before = new Set(latest.nodes.map((n) => n.id));
+        ambient.arrive(graph.nodes.filter((n) => !before.has(n.id)));
+      }
       latest = graph;
       constellation.update(graph);
       renderStats(graph, status);
@@ -138,9 +152,16 @@ export function startApp() {
     else pick(null);
   });
   initFullscreen($('.sky-wrap'), $('#fullscreen'));
+  const soundButton = $('#sound');
+  soundButton.hidden = !ambient.supported;
+  soundButton.addEventListener('click', () => {
+    ambient.setOn(!ambient.on);
+    soundButton.setAttribute('aria-pressed', String(ambient.on));
+  });
 
   input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
   refresh();
+  primed = true;
 
   // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
   connectLlmEngine().then((engine) => {

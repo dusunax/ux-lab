@@ -236,11 +236,15 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 }
 
 /* 전체 화면 버튼: 왼쪽 아래 */
-.fullscreen-btn {
+.sky-tools {
   position: absolute;
   left: 1.5rem;
   bottom: 1.5rem;
   z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+.sky-btn {
   display: grid;
   place-items: center;
   width: 36px;
@@ -251,13 +255,15 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   background: rgba(8, 10, 18, 0.6);
   color: rgba(241, 236, 226, 0.75);
   cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
 }
-.fullscreen-btn:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--accent); background: rgba(8, 10, 18, 0.8); }
-.fullscreen-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.fullscreen-btn .icon-exit,
-.fullscreen-btn[aria-pressed='true'] .icon-enter { display: none; }
-.fullscreen-btn[aria-pressed='true'] .icon-exit { display: block; }
-.fullscreen-btn[hidden] { display: none; }
+.sky-btn:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--accent); background: rgba(8, 10, 18, 0.8); }
+.sky-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sky-btn .icon-on,
+.sky-btn[aria-pressed='true'] .icon-off { display: none; }
+.sky-btn[aria-pressed='true'] .icon-on { display: block; }
+#sound[aria-pressed='true'] { color: var(--accent); }
+.sky-btn[hidden] { display: none; }
 .sky-wrap:fullscreen { width: 100vw; height: 100vh; }
 
 /* 렌즈 바깥은 경통 안쪽처럼 어둡게 */
@@ -661,8 +667,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   h1 { font-size: 2.1rem; }
   .legend { left: 1rem; right: 1rem; justify-content: flex-start; top: 1rem; }
   .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: none; }
-  .fullscreen-btn { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); }
-  .detail { bottom: calc(64px + 0.75rem); max-height: calc(100% - 64px - 6rem); }
+  .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); transition: bottom 0.25s ease; }
+  /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */
+  .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
+  .detail { bottom: calc(64px + 0.75rem); max-height: calc(100% - 64px - 6rem - 44px); }
   /* 좁은 화면에서는 별과 이름을 줄여 겹침을 덜어 준다 */
   .node .body { scale: 0.7; }
   .node .label { font-size: 11px; translate: -4px 0; }

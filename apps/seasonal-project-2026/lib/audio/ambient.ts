@@ -1,0 +1,268 @@
+// 밤하늘 배경음: 음원 파일 없이 Web Audio로 그 자리에서 만든다.
+//
+// - 패드: 낮게 깔리는 열린 화음이 천천히 숨 쉬고, 30초마다 다른 화음으로 미끄러진다.
+// - 반짝임: 몇 초에 한 번 높은 종소리가 멀리서 울린다.
+// - 별 소리: 별을 고르거나 새 별이 뜨면 그 별의 종류에 맞는 음이 하나 울린다.
+//   같은 별은 언제나 같은 음이다(이름으로 음을 정한다).
+// 모든 음은 D장조 5음계(레 미 파# 라 시) 안에서만 골라, 언제 겹쳐도 어울린다.
+import type { MentionType } from '../analysis/types';
+
+const SCALE = [0, 2, 4, 7, 9]; // D를 0으로 둔 반음 거리
+const ROOT_HZ = 146.83; // D3
+const MASTER_GAIN = 0.5;
+const FADE_S = 2.5;
+const CHORD_EVERY_MS = 30000;
+const CHORD_GLIDE_S = 8;
+const TWINKLE_MIN_MS = 3500;
+const TWINKLE_SPREAD_MS = 5500;
+// 별 소리(0.08~0.18)보다 한참 작게, 멀리서 들리는 정도로
+const TWINKLE_GAIN = 0.01;
+const REVERB_S = 4.5;
+// 새 별이 한꺼번에 많이 떠도(예시 글 붙여 넣기) 몇 음만 차례로 울린다
+const ARRIVAL_MAX = 3;
+const ARRIVAL_GAP_S = 0.16;
+// 고를 때 소리 대비 새 별 소리의 크기
+const ARRIVAL_GAIN = 2;
+// 새 별이 잇달아 뜨면 한 음씩 점점 커진다. 이 시간 동안 새 별이 없으면 처음 크기로 돌아간다
+const STREAK_RESET_MS = 5000;
+const STREAK_PEAK = 1.8; // 가장 커졌을 때, 첫 음 대비
+const STREAK_STEPS = 6; // 몇 번째 음에서 가장 커지는가
+
+// 두 화음을 오간다: Dsus2(레·라·미) ↔ Bm7 느낌(시·파#·레). 반음 거리, ROOT 기준
+const CHORDS = [
+  [-12, -5, 0, 2, 7],
+  [-15, -8, -3, 0, 4],
+];
+
+// 별 종류마다 음역과 음색을 다르게 한다
+const VOICES: Record<MentionType, { octave: number; wave: OscillatorType; attack: number; decay: number; gain: number; bell?: boolean }> = {
+  time: { octave: 2, wave: 'sine', attack: 0.005, decay: 3.2, gain: 0.16, bell: true },
+  emotion: { octave: 1, wave: 'triangle', attack: 0.06, decay: 3.6, gain: 0.12 },
+  person: { octave: 1, wave: 'sine', attack: 0.02, decay: 2.6, gain: 0.15 },
+  place: { octave: 0, wave: 'sine', attack: 0.04, decay: 4, gain: 0.18 },
+  topic: { octave: 2, wave: 'sine', attack: 0.01, decay: 2, gain: 0.08 },
+};
+
+const hz = (semitones: number) => ROOT_HZ * 2 ** (semitones / 12);
+
+// 이름 → 5음계 안의 한 음. 같은 이름은 늘 같은 음이 된다
+function degreeOf(label: string): number {
+  let hash = 0;
+  for (const ch of label) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return SCALE[hash % SCALE.length];
+}
+
+// 짧은 잔향: 소리가 사라지는 노이즈를 만들어 공간을 흉내 낸다
+function makeReverb(ctx: AudioContext): ConvolverNode {
+  const length = Math.floor(ctx.sampleRate * REVERB_S);
+  const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let c = 0; c < 2; c += 1) {
+    const data = impulse.getChannelData(c);
+    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+  }
+  const convolver = ctx.createConvolver();
+  convolver.buffer = impulse;
+  return convolver;
+}
+
+export interface Ambient {
+  readonly supported: boolean;
+  readonly on: boolean;
+  setOn(on: boolean): void;
+  // 별 하나를 울린다(고를 때)
+  star(type: MentionType, label: string): void;
+  // 새로 뜬 별들을 조용히 차례로 울린다
+  arrive(stars: { type: MentionType; label: string }[]): void;
+}
+
+export function createAmbient(): Ambient {
+  const supported = typeof window !== 'undefined' && 'AudioContext' in window;
+  let ctx: AudioContext | null = null;
+  let master: GainNode;
+  let dry: GainNode;
+  let wet: GainNode;
+  let padVoices: OscillatorNode[][] = [];
+  let on = false;
+  let chord = 0;
+  let chordTimer: ReturnType<typeof setInterval> | undefined;
+  let twinkleTimer: ReturnType<typeof setTimeout> | undefined;
+  let suspendTimer: ReturnType<typeof setTimeout> | undefined;
+  let streak = 0;
+  let lastArrival = 0;
+
+  function lfo(target: AudioParam, rate: number, depth: number) {
+    const osc = ctx!.createOscillator();
+    const gain = ctx!.createGain();
+    osc.frequency.value = rate;
+    gain.gain.value = depth;
+    osc.connect(gain).connect(target);
+    osc.start();
+  }
+
+  function buildPad() {
+    const filter = ctx!.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 800;
+    filter.Q.value = 0.4;
+    lfo(filter.frequency, 0.04, 350);
+    const padGain = ctx!.createGain();
+    padGain.gain.value = 0.07;
+    filter.connect(padGain);
+    padGain.connect(dry);
+    padGain.connect(wet);
+
+    padVoices = CHORDS[0].map((semitone, i) => {
+      const voiceGain = ctx!.createGain();
+      voiceGain.gain.value = 0.5;
+      // 화음 음마다 다른 빠르기로 커졌다 작아져 숨 쉬는 느낌을 낸다
+      lfo(voiceGain.gain, 0.05 + i * 0.017, 0.35);
+      voiceGain.connect(filter);
+      // 살짝 어긋난 두 소리를 겹쳐 두께를 만든다
+      return [-5, 5].map((cents) => {
+        const osc = ctx!.createOscillator();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = hz(semitone);
+        osc.detune.value = cents;
+        osc.connect(voiceGain);
+        osc.start();
+        return osc;
+      });
+    });
+  }
+
+  function nextChord() {
+    chord = (chord + 1) % CHORDS.length;
+    const t = ctx!.currentTime;
+    padVoices.forEach((pair, i) => pair.forEach((osc) => {
+      osc.frequency.setTargetAtTime(hz(CHORDS[chord][i]), t, CHORD_GLIDE_S / 3);
+    }));
+  }
+
+  function setup() {
+    // iPhone은 Web Audio를 무음 스위치에 따라 끈다. 재생용 세션으로 알려 버튼으로 켠 소리는 들리게 한다(Safari 16.4+)
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    master.gain.value = 0;
+    // 리미터: 새 별 소리가 겹쳐 커져도 소리가 찢어지지 않게 큰 순간만 눌러 준다.
+    // 평소 크기는 문턱 아래라 건드리지 않는다
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.25;
+    master.connect(limiter).connect(ctx.destination);
+    dry = ctx.createGain();
+    dry.gain.value = 0.6;
+    dry.connect(master);
+    wet = ctx.createGain();
+    wet.gain.value = 0.9;
+    wet.connect(makeReverb(ctx)).connect(master);
+    buildPad();
+  }
+
+  // 음 하나: 빠르게 올라갔다 천천히 사라진다. bell이면 맑은 배음을 더한다
+  function note(freq: number, { wave, attack, decay, gain, bell }: (typeof VOICES)[MentionType], when = 0) {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime + when;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(gain, t + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    env.connect(dry);
+    env.connect(wet);
+    const partials: [number, number][] = bell ? [[1, 1], [2.76, 0.3], [5.4, 0.12]] : [[1, 1]];
+    partials.forEach(([ratio, level]) => {
+      const osc = ctx!.createOscillator();
+      const g = ctx!.createGain();
+      osc.type = wave;
+      osc.frequency.value = freq * ratio;
+      g.gain.value = level;
+      osc.connect(g).connect(env);
+      osc.start(t);
+      osc.stop(t + attack + decay + 0.1);
+    });
+  }
+
+  function twinkle() {
+    const semitone = SCALE[Math.floor(Math.random() * SCALE.length)] + 24 + 12 * Math.floor(Math.random() * 2);
+    note(hz(semitone), { ...VOICES.time, gain: TWINKLE_GAIN, decay: 2.8 });
+    twinkleTimer = setTimeout(twinkle, TWINKLE_MIN_MS + Math.random() * TWINKLE_SPREAD_MS);
+  }
+
+  function starFreq(type: MentionType, label: string) {
+    return hz(degreeOf(label) + VOICES[type].octave * 12);
+  }
+
+  // 화음·종소리 예약. 오디오가 멈춘 동안 돌면 멈춘 시각에 음이 쌓여 다시 켤 때 한꺼번에 울리므로,
+  // 오디오를 멈출 때는 반드시 함께 멈춘다
+  function startTimers() {
+    stopTimers();
+    chordTimer = setInterval(nextChord, CHORD_EVERY_MS);
+    twinkleTimer = setTimeout(twinkle, TWINKLE_MIN_MS);
+  }
+  function stopTimers() {
+    clearInterval(chordTimer);
+    clearTimeout(twinkleTimer);
+  }
+
+  function setOn(next: boolean) {
+    if (!supported || next === on) return;
+    on = next;
+    if (on) {
+      if (!ctx) setup();
+      clearTimeout(suspendTimer);
+      void ctx!.resume();
+      const t = ctx!.currentTime;
+      master.gain.cancelScheduledValues(t);
+      master.gain.setTargetAtTime(MASTER_GAIN, t, FADE_S / 3);
+      startTimers();
+      return;
+    }
+    stopTimers();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setTargetAtTime(0, t, FADE_S / 4);
+    // 소리가 다 줄어든 뒤 멈춰 기기 자원을 아낀다
+    suspendTimer = setTimeout(() => { if (!on) void ctx?.suspend(); }, FADE_S * 1000);
+  }
+
+  // 탭을 떠나면 잠시 멈추고, 돌아오면 이어서 울린다
+  if (supported) {
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx || !on) return;
+      if (document.hidden) {
+        stopTimers();
+        void ctx.suspend();
+      } else {
+        void ctx.resume();
+        startTimers();
+      }
+    });
+  }
+
+  return {
+    supported,
+    get on() {
+      return on;
+    },
+    setOn,
+    star(type, label) {
+      note(starFreq(type, label), VOICES[type]);
+    },
+    arrive(stars) {
+      if (!on || stars.length === 0) return;
+      const now = performance.now();
+      if (now - lastArrival > STREAK_RESET_MS) streak = 0;
+      lastArrival = now;
+      stars.slice(0, ARRIVAL_MAX).forEach(({ type, label }, i) => {
+        const swell = 1 + (STREAK_PEAK - 1) * Math.min(streak / (STREAK_STEPS - 1), 1);
+        streak += 1;
+        note(starFreq(type, label), { ...VOICES[type], gain: VOICES[type].gain * ARRIVAL_GAIN * swell }, i * ARRIVAL_GAP_S);
+      });
+    },
+  };
+}
