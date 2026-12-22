@@ -124,6 +124,10 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
       line.classList.toggle('lit', on);
       labelEls.get(key)?.classList.toggle('lit', on);
     });
+    // 달 별이 밝으면 고리의 그 달 글자도 밝힌다. 별 이름을 꺼도 이 글자는 보인다.
+    layers.ring.querySelectorAll<SVGTextElement>('.ring-label').forEach((label) => {
+      label.classList.toggle('lit', Boolean(lit?.has(`${label.dataset.month}월`)));
+    });
   }
 
   function select(id: string | null) {

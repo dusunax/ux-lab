@@ -391,6 +391,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 }
 #sky.hide-labels .node .spikes { opacity: 0.9; }
 #sky.hide-labels .ring-label { opacity: 0; }
+#sky.hide-labels .ring-label.lit { opacity: 1; }
 #sky.hide-labels .node .halo { opacity: 0.18; }
 #sky.hide-labels .node.lit .body,
 #sky.hide-labels .node.selected .body,
