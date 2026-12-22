@@ -134,7 +134,21 @@ export default function Observatory() {
                 <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 6l4 4M15 6l-4 4" /></svg>
                 <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11.5 5.5a3.5 3.5 0 0 1 0 5M13.5 3.5a6.5 6.5 0 0 1 0 9" /></svg>
               </button>
+              {/* 이름 지은 별자리 목록 */}
+              <button id="clist-btn" type="button" className="sky-btn" aria-label="별자리 목록" aria-expanded="false" aria-controls="clist">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12l3.5-6 4 3L13 3.5" /><circle cx="3" cy="12" r="1.3" /><circle cx="6.5" cy="6" r="1.3" /><circle cx="10.5" cy="9" r="1.3" /><circle cx="13" cy="3.5" r="1.3" /></svg>
+              </button>
             </div>
+            <section id="clist" className="clist" aria-labelledby="clist-title" hidden>
+              <header>
+                <h2 id="clist-title">별자리</h2>
+                <button id="clist-close" type="button" aria-label="별자리 목록 닫기">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+                </button>
+              </header>
+              <ul id="clist-items" className="clist-items"></ul>
+              <p id="clist-empty" className="clist-empty">아직 이름 지은 별자리가 없다.<br />별을 골라 상세 패널에서 이름을 지을 수 있다.</p>
+            </section>
             <p id="empty" className="empty"><span className="empty-text">맑은 밤이다.<br />첫 문장을 쓰면 별이 뜰 것 같다.</span></p>
 
             {/* 누르면 그 종류의 별만 남기는 필터. 다시 누르면 풀린다 */}
@@ -150,7 +164,8 @@ export default function Observatory() {
             <aside id="detail" className="detail" hidden>
               <header>
                 <div>
-                  <p className="detail-kicker">관측 기록</p>
+                  {/* 별 목록 번호(lib/sky/catalog.ts). 실제 항성 목록처럼 같은 별은 늘 같은 번호다 */}
+                  <p className="detail-kicker">관측 기록 <span id="detail-id" className="detail-id"></span></p>
                   <h2 id="detail-title"></h2>
                 </div>
                 <button id="detail-close" type="button" aria-label="닫기">
@@ -158,6 +173,18 @@ export default function Observatory() {
                 </button>
               </header>
               <p id="detail-meta" className="meta"></p>
+              {/* 이 별과 선으로 이어진 별들이 한 별자리다. 이름은 밤하늘 위에 뜨고 브라우저에 저장된다 */}
+              <div className="cname">
+                <p id="cname-show" className="cname-show">
+                  <span id="cname-text" className="cname-text"></span>
+                  <button id="cname-edit" type="button" className="cname-edit">별자리 이름 짓기</button>
+                </p>
+                <form id="cname-form" className="cname-form" hidden>
+                  <input id="cname-input" type="text" aria-label="별자리 이름" placeholder="비우고 지으면 별자리를 지운다" autoComplete="off" />
+                  <button type="submit">짓기</button>
+                  <button id="cname-cancel" type="button">취소</button>
+                </form>
+              </div>
               <div id="detail-sentences" className="sentences"></div>
               <div id="detail-relations-wrap" hidden>
                 <h3>관계</h3>

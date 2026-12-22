@@ -1,6 +1,8 @@
 // SVG 위에 직접 만든 힘 기반 레이아웃. 외부 라이브러리 없이 노드 100개 안팎을 다룬다.
 import type { Graph, GraphEdge, GraphNode, RelationType } from '../analysis/types';
 import { drawDialLayer, drawField, monthAngle, svgEl as el, type View } from './backdrop';
+import type { ConstellationRecord } from '../model/constellations';
+import { catalogId } from './catalog';
 
 const RING_RATIO = 0.4;
 // 고리 바깥 달 이름이 화면 밖으로 나가지 않게 남기는 여백, 위쪽 범례·통계 줄과 겹치지 않게 내리는 거리
@@ -53,6 +55,8 @@ interface Drag {
   startX: number;
   startY: number;
   moved: boolean;
+  // 별자리 이름을 잡고 끌 때: 함께 옮길 별들과 잡은 순간의 자리
+  group?: { node: StarNode; x: number; y: number }[];
 }
 
 export type SelectHandler = (node: GraphNode | null, neighborIds: string[]) => void;
@@ -60,6 +64,9 @@ export type SelectHandler = (node: GraphNode | null, neighborIds: string[]) => v
 export interface Constellation {
   update(data: Graph): void;
   select(id: string | null): void;
+  // 이름 지은 별자리(구성원 고정)
+  setConstellations(records: readonly ConstellationRecord[]): void;
+  membersOf(anchor: string): string[] | null;
 }
 
 export function nodeRadius(count: number): number {
@@ -72,8 +79,12 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     ring: el('g', { class: 'ring' }, svg),
     edges: el('g', { class: 'edges' }, svg),
     edgeLabels: el('g', { class: 'edge-labels' }, svg),
+    names: el('g', { class: 'constellation-names' }, svg),
     nodes: el('g', { class: 'nodes' }, svg),
   };
+  // 이름 지은 별자리와 그 이름 글자(별자리 id → text). 구성원은 이름 지을 때 고정된 별들이다
+  let records: readonly ConstellationRecord[] = [];
+  const nameEls = new Map<string, SVGTextElement>();
   const nodes = new Map<string, StarNode>();
   let edges: GraphEdge[] = [];
   const edgeEls = new Map<string, SVGLineElement>();
@@ -161,10 +172,19 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
   }
 
   svg.addEventListener('pointermove', (event) => {
-    if (!drag || drag.node.month) return;
+    if (!drag) return;
     const p = toLocal(event);
-    if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > CLICK_TOLERANCE) drag.moved = true;
-    Object.assign(drag.node, { fx: p.x, fy: p.y, x: p.x, y: p.y });
+    const dx = p.x - drag.startX;
+    const dy = p.y - drag.startY;
+    if (Math.hypot(dx, dy) > CLICK_TOLERANCE) drag.moved = true;
+    if (drag.group) {
+      // 별자리 별들을 모양 그대로 함께 옮긴다
+      drag.group.forEach(({ node, x, y }) => Object.assign(node, { fx: x + dx, fy: y + dy, x: x + dx, y: y + dy }));
+    } else if (!drag.node.month) {
+      Object.assign(drag.node, { fx: p.x, fy: p.y, x: p.x, y: p.y });
+    } else {
+      return;
+    }
     reheat(0.3);
   });
 
@@ -172,10 +192,9 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
   // 끝내지 않으면 drag가 남아 가리키기가 막히고 그리기 루프가 멈추지 않는다.
   function endDrag(cancelled: boolean) {
     if (!drag) return;
-    const { node, moved } = drag;
+    const { node, moved, group } = drag;
     drag = null;
-    node.fx = null;
-    node.fy = null;
+    [node, ...(group ?? []).map((g) => g.node)].forEach((n) => { n.fx = null; n.fy = null; });
     if (!moved && !cancelled) select(selected === node.id ? null : node.id);
   }
   svg.addEventListener('pointerup', () => endDrag(false));
@@ -224,7 +243,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     }
     node.el.classList.toggle('faint', node.count < 2 && node.type === 'topic');
     node.el.classList.toggle('month', Number.isInteger(node.month));
-    node.el.setAttribute('aria-label', `${node.label}, ${node.count}번 언급`);
+    node.el.setAttribute('aria-label', `${node.label}(${catalogId(node.label)}), ${node.count}번 언급`);
   }
 
   function syncNodes(data: Graph) {
@@ -296,6 +315,65 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     });
   }
 
+  // 하늘에 있는 구성원 별
+  function presentMembers(record: ConstellationRecord): StarNode[] {
+    return (record.members.length ? record.members : [record.anchor])
+      .map((m) => nodes.get(m))
+      .filter((n): n is StarNode => Boolean(n));
+  }
+
+  // 같은 별자리 구성원끼리 잇는 선을 별자리 선으로 칠하고, 가운데 별이 하늘에 있는 것만 이름을 띄운다
+  function paintNames() {
+    const memberSets = records.map((r) => new Set(r.members));
+    edgeEls.forEach((line, key) => {
+      const [s, t] = key.split('|');
+      line.classList.toggle('cline', memberSets.some((set) => set.has(s) && set.has(t)));
+    });
+    const shown = new Map(records.filter((r) => nodes.has(r.anchor)).map((r) => [r.id, r]));
+    nameEls.forEach((text, id) => {
+      if (shown.has(id)) return;
+      text.remove();
+      nameEls.delete(id);
+    });
+    shown.forEach((record, id) => {
+      let text = nameEls.get(id);
+      if (!text) {
+        // 마우스·터치용 손잡이다. 키보드와 스크린 리더는 별과 별자리 목록으로 같은 별자리를 고른다
+        text = el('text', { class: 'constellation-name', 'aria-hidden': 'true' }, layers.names);
+        bindName(text, id);
+        nameEls.set(id, text);
+      }
+      text.textContent = record.name;
+    });
+  }
+
+  const recordOf = (id: string) => records.find((r) => r.id === id);
+
+  // 별자리 이름은 손잡이다: 잡고 끌면 별자리가 통째로 움직이고, 누르기만 하면 가운데 별을 고른다.
+  // 고리에 고정된 달 별은 제자리에 둔다
+  function bindName(text: SVGTextElement, id: string) {
+    text.addEventListener('pointerdown', (event) => {
+      const record = recordOf(id);
+      const anchor = record && nodes.get(record.anchor);
+      if (!record || !anchor) return;
+      event.stopPropagation();
+      const p = toLocal(event);
+      const group = presentMembers(record)
+        .filter((n) => !n.month)
+        .map((n) => ({ node: n, x: n.x, y: n.y }));
+      drag = { node: anchor, startX: p.x, startY: p.y, moved: false, group };
+      svg.setPointerCapture(event.pointerId);
+    });
+  }
+
+  // 이름 자리: 별자리 별들의 가운데. 고리에 고정된 달 별은 멀리 있어 빼고 잡는다
+  function nameSpot(record: ConstellationRecord) {
+    const free = presentMembers(record).filter((n) => n.id === record.anchor || !n.month);
+    const x = free.reduce((sum, n) => sum + n.x, 0) / free.length;
+    const y = free.reduce((sum, n) => sum + n.y, 0) / free.length;
+    return { x, y };
+  }
+
   function applyForces() {
     const list = [...nodes.values()];
     for (let i = 0; i < list.length; i += 1) {
@@ -361,6 +439,13 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
         label.setAttribute('y', ((a.y + b.y) / 2).toFixed(1));
       }
     });
+    nameEls.forEach((text, id) => {
+      const record = recordOf(id);
+      if (!record) return;
+      const { x, y } = nameSpot(record);
+      text.setAttribute('x', x.toFixed(1));
+      text.setAttribute('y', y.toFixed(1));
+    });
   }
 
   function tick() {
@@ -387,6 +472,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     syncNodes(data);
     markMonths();
     syncEdges(data);
+    paintNames();
     if (selected && !nodes.has(selected)) select(null);
     else if (selected) select(selected);
     render();
@@ -396,5 +482,16 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
   new ResizeObserver(resize).observe(svg);
   resize();
 
-  return { update, select };
+  function setConstellations(next: readonly ConstellationRecord[]) {
+    records = next;
+    paintNames();
+    render();
+  }
+
+  // 가운데 별과 선으로 이어진 별들(가운데 별 포함). 하늘에 없으면 null
+  function membersOf(anchor: string): string[] | null {
+    return nodes.has(anchor) ? [...neighborsOf(anchor)] : null;
+  }
+
+  return { update, select, setConstellations, membersOf };
 }

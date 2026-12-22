@@ -1,6 +1,7 @@
 // 고른 별의 관측 기록: 나온 문장, 관계, 함께 나온 말
 import type { Graph, GraphNode, Relation } from '../analysis/types';
 import { $, create } from '../dom';
+import { catalogId } from '../sky/catalog';
 
 // 고른 별의 처지에서 관계를 읽히는 말로 묶는다. 예: 뿌듯함 → 이유: 댓글, 여행 → 장소: 경주
 const RELATION_ORDER = ['이유', '이어진 감정', '함께한 사람', '함께한 일', '장소', '여기서 한 일', '때', '이때 있었던 일'];
@@ -61,6 +62,7 @@ export function createDetail({ getGraph, onPick }: DetailOptions) {
     const byId = new Map(graph.nodes.map((n) => [n.id, n]));
     panel.className = `detail t-${node.type}`;
     $('#detail-title').textContent = node.label;
+    $('#detail-id').textContent = catalogId(node.label);
     $('#detail-meta').textContent = `${node.count}번 · 문장 ${node.sentences.size}개`;
     $('#detail-sentences').replaceChildren(
       ...[...node.sentences].map((i) => highlightSentence(graph.sentences[i] ?? '', node.surfaces)),
