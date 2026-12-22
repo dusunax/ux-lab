@@ -25,7 +25,7 @@ interface NamesOptions {
 }
 
 export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
-  const { records, migrated } = readConstellations();
+  const { records, migrated, writable } = readConstellations();
   const show = $('#cname-show');
   const text = $('#cname-text');
   const editButton = $<HTMLButtonElement>('#cname-edit');
@@ -38,7 +38,7 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
   const byAnchor = (anchor: string) => records.find((r) => r.anchor === anchor);
 
   function save() {
-    writeConstellations(records);
+    if (writable) writeConstellations(records);
     onChange(records);
   }
 
@@ -102,7 +102,7 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
     editButton.focus();
   });
 
-  if (migrated) writeConstellations(records);
+  if (migrated && writable) writeConstellations(records);
   onChange(records);
 
   return {

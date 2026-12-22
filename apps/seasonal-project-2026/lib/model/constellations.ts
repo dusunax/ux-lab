@@ -44,18 +44,29 @@ function fromV1(map: Record<string, unknown>): ConstellationRecord[] {
     .map(([anchor, name]) => ({ id: newId(), kind: 'constellation', name, anchor, members: [], createdAt: now }));
 }
 
-export function readConstellations(): { records: ConstellationRecord[]; migrated: boolean } {
+export interface ReadResult {
+  records: ConstellationRecord[];
+  migrated: boolean; // 옛 형식을 바꿨으니 다시 저장해야 한다
+  writable: boolean; // false면 이 코드가 모르는 형식이라 덮어쓰지 않는다
+}
+
+export function readConstellations(): ReadResult {
+  const empty = { records: [], migrated: false, writable: true };
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(readStored(STORAGE_KEYS.constellations) ?? 'null');
-    if (!parsed || typeof parsed !== 'object') return { records: [], migrated: false };
-    const v2 = parsed as Partial<StoredV2>;
-    if (v2.version === 2 && Array.isArray(v2.constellations)) {
-      return { records: v2.constellations.filter(isRecord).map((r) => ({ ...r, kind: 'constellation' })), migrated: false };
-    }
-    return { records: fromV1(parsed as Record<string, unknown>), migrated: true };
+    parsed = JSON.parse(readStored(STORAGE_KEYS.constellations) ?? 'null');
   } catch {
-    return { records: [], migrated: false };
+    return empty;
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty;
+  // version 칸이 없을 때만 v1로 본다. 모르는 버전(더 새 코드가 저장한 값)은 읽지도 덮어쓰지도 않는다
+  if (!('version' in parsed)) return { records: fromV1(parsed as Record<string, unknown>), migrated: true, writable: true };
+  const v2 = parsed as Partial<StoredV2>;
+  if (v2.version === 2 && Array.isArray(v2.constellations)) {
+    return { records: v2.constellations.filter(isRecord).map((r) => ({ ...r, kind: 'constellation' })), migrated: false, writable: true };
+  }
+  console.warn(`별자리 저장값 형식(version ${String(v2.version)})을 읽을 수 없어 건드리지 않는다.`);
+  return { records: [], migrated: false, writable: false };
 }
 
 export function writeConstellations(records: readonly ConstellationRecord[]) {
