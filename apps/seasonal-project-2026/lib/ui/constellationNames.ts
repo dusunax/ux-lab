@@ -116,6 +116,12 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
     graphChanged() {
       if (fillMembers(records, membersOf)) save();
     },
+    // 다른 저장소(Neo4j)의 값으로 통째로 바꾼다
+    replaceAll(next: readonly ConstellationRecord[]) {
+      records.splice(0, records.length, ...next.map((r) => ({ ...r, kind: 'constellation' as const })));
+      save();
+      render();
+    },
     remove(id: string) {
       const record = records.find((r) => r.id === id);
       removeAt(records.indexOf(record!));

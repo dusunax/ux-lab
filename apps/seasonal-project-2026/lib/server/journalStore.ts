@@ -1,0 +1,170 @@
+// 일지 그래프 저장소(서버 전용). 모델:
+//   (:User {id})-[:OWNS]->(:Journal {id, year, text, updatedAt})
+//   (:Journal)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, journalId, label, type, catalogId, month})
+//   (:Journal)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
+//   (:Journal)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
+// 함께 나온 말(공출현) 선은 저장하지 않는다. 같은 문장을 MENTIONS하는 두 개체를 세는 질의로 구한다.
+// 그래프는 클라이언트가 보낸 것을 믿지 않고, 서버가 같은 규칙 엔진으로 원문을 다시 분석해 쓴다.
+import { buildGraph, normalizeMentions, splitSentences } from '../analysis/graph';
+import { rulesEngine } from '../analysis/engines/rules';
+import type { RelationType } from '../analysis/types';
+import type { ConstellationRecord } from '../model/constellations';
+import { catalogId } from '../sky/catalog';
+import { read, write } from './neo4j';
+
+export const JOURNAL_YEAR = '2026';
+const PREDICATE: Record<RelationType, string> = { with: 'P710', at: 'P276', when: 'P585', cause: 'P828' };
+
+export const journalIdOf = (userId: string) => `${userId}:${JOURNAL_YEAR}`;
+
+// 원문 → 저장할 문장·개체·언급·관계. 화면과 같은 규칙(별 90개 제한 포함)을 따른다
+export function analyzeForStore(text: string) {
+  const sentences = splitSentences(text);
+  const mentions = normalizeMentions(rulesEngine.analyze(sentences), sentences);
+  const graph = buildGraph(sentences, mentions);
+  const kept = new Map(graph.nodes.map((n) => [n.id, n]));
+  const entities = graph.nodes.map((n) => ({
+    label: n.id, type: n.type, catalogId: catalogId(n.label), month: n.month ?? null,
+  }));
+  const mentionRows = mentions.flatMap((list, idx) => list
+    .filter((m) => kept.has(m.label))
+    .map((m) => ({ idx, label: m.label, surface: m.surface ?? m.label, role: m.role ?? null })));
+  // 관계의 근거 문장: 두 말이 함께 나온 첫 문장
+  const relations = graph.edges.flatMap((e) => e.relations.map((r) => {
+    const from = kept.get(r.from)!;
+    const to = kept.get(r.to)!;
+    const shared = [...from.sentences].filter((i) => to.sentences.has(i));
+    return { from: r.from, to: r.to, type: r.type, predicate: PREDICATE[r.type], idx: Math.min(...shared) };
+  }));
+  return { sentences: sentences.map((t, idx) => ({ idx, text: t })), entities, mentions: mentionRows, relations };
+}
+
+export interface StoredJournal {
+  text: string;
+  updatedAt: string;
+}
+
+export async function loadJournal(userId: string): Promise<{ journal: StoredJournal | null; constellations: ConstellationRecord[] }> {
+  const journalId = journalIdOf(userId);
+  return read(async (tx) => {
+    const j = await tx.run(
+      'MATCH (:User {id: $userId})-[:OWNS]->(j:Journal {id: $journalId}) RETURN j.text AS text, j.updatedAt AS updatedAt',
+      { userId, journalId },
+    );
+    const c = await tx.run(
+      `MATCH (:User {id: $userId})-[:OWNS]->(:Journal {id: $journalId})-[:HAS_CONSTELLATION]->(c:Constellation)
+       OPTIONAL MATCH (c)-[:ANCHORED_AT]->(a:Entity)
+       OPTIONAL MATCH (c)-[:HAS_MEMBER]->(m:Entity)
+       RETURN c.id AS id, c.name AS name, c.createdAt AS createdAt, a.label AS anchor, collect(m.label) AS members
+       ORDER BY c.createdAt`,
+      { userId, journalId },
+    );
+    const row = j.records[0];
+    return {
+      journal: row ? { text: row.get('text') ?? '', updatedAt: row.get('updatedAt') ?? '' } : null,
+      constellations: c.records
+        .filter((r) => r.get('anchor'))
+        .map((r) => ({
+          id: r.get('id'), kind: 'constellation' as const, name: r.get('name'),
+          anchor: r.get('anchor'), members: r.get('members'), createdAt: r.get('createdAt') ?? '',
+        })),
+    };
+  });
+}
+
+// 한 트랜잭션에서 그 일지의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다
+export async function saveJournal(userId: string, text: string): Promise<string> {
+  const journalId = journalIdOf(userId);
+  const data = analyzeForStore(text);
+  const updatedAt = new Date().toISOString();
+  await write(async (tx) => {
+    await tx.run(
+      `MERGE (u:User {id: $userId})
+       MERGE (j:Journal {id: $journalId})
+       SET j.year = $year, j.text = $text, j.updatedAt = $updatedAt
+       MERGE (u)-[:OWNS]->(j)`,
+      { userId, journalId, year: JOURNAL_YEAR, text, updatedAt },
+    );
+    await tx.run('MATCH (:Journal {id: $journalId})-[:CONTAINS]->(s:Sentence) DETACH DELETE s', { journalId });
+    await tx.run('MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(:Entity)-[r:RELATES]->() DELETE r', { journalId });
+    await tx.run(
+      `MATCH (j:Journal {id: $journalId})
+       UNWIND $sentences AS s
+       CREATE (j)-[:CONTAINS {idx: toInteger(s.idx)}]->(:Sentence {id: $journalId + '#' + toString(toInteger(s.idx)), idx: toInteger(s.idx), text: s.text})`,
+      { journalId, sentences: data.sentences },
+    );
+    await tx.run(
+      `MATCH (j:Journal {id: $journalId})
+       UNWIND $entities AS e
+       MERGE (n:Entity {key: $journalId + '/' + e.label})
+       SET n.journalId = $journalId, n.label = e.label, n.type = e.type, n.catalogId = e.catalogId, n.month = e.month
+       MERGE (j)-[:HAS_ENTITY]->(n)`,
+      { journalId, entities: data.entities },
+    );
+    await tx.run(
+      `UNWIND $mentions AS m
+       MATCH (s:Sentence {id: $journalId + '#' + toString(toInteger(m.idx))})
+       MATCH (n:Entity {key: $journalId + '/' + m.label})
+       CREATE (s)-[:MENTIONS {surface: m.surface, role: m.role}]->(n)`,
+      { journalId, mentions: data.mentions },
+    );
+    await tx.run(
+      `UNWIND $relations AS r
+       MATCH (a:Entity {key: $journalId + '/' + r.from})
+       MATCH (b:Entity {key: $journalId + '/' + r.to})
+       CREATE (a)-[:RELATES {type: r.type, predicate: r.predicate, sentenceId: $journalId + '#' + toString(toInteger(r.idx))}]->(b)`,
+      { journalId, relations: data.relations },
+    );
+    // 이제 어느 문장에도, 어느 별자리에도 없는 개체는 지운다
+    await tx.run(
+      `MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(n:Entity)
+       WHERE NOT ()-[:MENTIONS]->(n) AND NOT ()-[:ANCHORED_AT|HAS_MEMBER]->(n)
+       DETACH DELETE n`,
+      { journalId },
+    );
+  });
+  return updatedAt;
+}
+
+// 별자리는 통째로 바꿔 쓴다. 구성원 개체가 아직(또는 더는) 글에 없으면 이름만 가진 개체로 만들어 둔다
+export async function saveConstellations(userId: string, records: readonly ConstellationRecord[]) {
+  const journalId = journalIdOf(userId);
+  const rows = records.map((r) => ({
+    id: r.id, name: r.name, createdAt: r.createdAt, anchor: r.anchor,
+    members: [...new Set([r.anchor, ...r.members])],
+  }));
+  await write(async (tx) => {
+    await tx.run(
+      `MERGE (u:User {id: $userId})
+       MERGE (j:Journal {id: $journalId})
+       ON CREATE SET j.year = $year, j.text = '', j.updatedAt = ''
+       MERGE (u)-[:OWNS]->(j)`,
+      { userId, journalId, year: JOURNAL_YEAR },
+    );
+    await tx.run('MATCH (:Journal {id: $journalId})-[:HAS_CONSTELLATION]->(c:Constellation) DETACH DELETE c', { journalId });
+    await tx.run(
+      `MATCH (j:Journal {id: $journalId})
+       UNWIND $rows AS r
+       CREATE (j)-[:HAS_CONSTELLATION]->(c:Constellation {key: $journalId + '/' + r.id, id: r.id, name: r.name, createdAt: r.createdAt})
+       WITH j, c, r
+       MERGE (a:Entity {key: $journalId + '/' + r.anchor})
+       ON CREATE SET a.journalId = $journalId, a.label = r.anchor
+       MERGE (j)-[:HAS_ENTITY]->(a)
+       CREATE (c)-[:ANCHORED_AT]->(a)
+       WITH j, c, r
+       UNWIND r.members AS label
+       MERGE (m:Entity {key: $journalId + '/' + label})
+       ON CREATE SET m.journalId = $journalId, m.label = label
+       MERGE (j)-[:HAS_ENTITY]->(m)
+       CREATE (c)-[:HAS_MEMBER]->(m)`,
+      { journalId, rows },
+    );
+    // 별자리에서 빠졌고 글에도 없는 개체는 지운다
+    await tx.run(
+      `MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(n:Entity)
+       WHERE NOT ()-[:MENTIONS]->(n) AND NOT ()-[:ANCHORED_AT|HAS_MEMBER]->(n)
+       DETACH DELETE n`,
+      { journalId },
+    );
+  });
+}

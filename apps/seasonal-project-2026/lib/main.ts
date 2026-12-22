@@ -9,6 +9,8 @@ import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
 import { readStored, store, STORAGE_KEYS } from './storage';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
+import { createRemoteSync, fetchRemote } from './model/remoteStore';
+import type { ConstellationRecord } from './model/constellations';
 import { currentUser } from './model/user';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
@@ -52,7 +54,11 @@ function initLegend(sky: SVGSVGElement) {
 }
 
 export function startApp() {
-  currentUser(); // 임시 사용자 id를 처음 방문 때 만들어 둔다(로그인 전까지 모든 저장값의 주인)
+  const user = currentUser(); // 임시 사용자 id를 처음 방문 때 만들어 둔다(로그인 전까지 모든 저장값의 주인)
+  // Neo4j 저장소. 서버에 설정이 있을 때만 시작할 때 붙는다
+  let remote: ReturnType<typeof createRemoteSync> | null = null;
+  let records: readonly ConstellationRecord[] = [];
+  let typed = false; // 저장소 값이 오기 전에 이미 쓰기 시작했는지
   if (alreadyStarted()) return;
 
   const input = $<HTMLTextAreaElement>('#journal');
@@ -76,9 +82,11 @@ export function startApp() {
   const clist = initConstellationList({ getGraph: () => latest, onPick: pick, onRemove: (id) => cnames.remove(id) });
   const cnames = initConstellationNames({
     membersOf: (anchor) => constellation.membersOf(anchor),
-    onChange: (records) => {
-      constellation.setConstellations(records);
-      clist.setConstellations(records);
+    onChange: (next) => {
+      records = next;
+      constellation.setConstellations(next);
+      clist.setConstellations(next);
+      remote?.saveConstellations(next);
     },
   });
   const renderDetail = createDetail({ getGraph: () => latest, onPick: pick });
@@ -109,10 +117,12 @@ export function startApp() {
     renderCount();
     analyzer.update(input.value);
     store(STORAGE_KEYS.journal, input.value);
+    remote?.saveJournal(input.value);
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   input.addEventListener('input', () => {
+    typed = true;
     renderCount();
     clearTimeout(timer);
     timer = setTimeout(refresh, DEBOUNCE_MS);
@@ -184,6 +194,26 @@ export function startApp() {
   input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
   refresh();
   primed = true;
+
+  // Neo4j에 일지가 있으면 그것을 따르고(브라우저 값을 덮는다), 없으면 브라우저 값을 올린다.
+  // 값이 오기 전에 이미 쓰기 시작했으면 쓰는 글을 지키려고 브라우저 값을 올린다
+  fetchRemote(user.id).then((stored) => {
+    if (!stored) return;
+    const sync = createRemoteSync(user.id);
+    if (stored.journal && !typed) {
+      primed = false; // 불러온 별은 새로 뜬 별처럼 울리지 않는다
+      if (stored.journal.text !== input.value) {
+        input.value = stored.journal.text.slice(0, MAX_CHARS);
+        refresh();
+      }
+      cnames.replaceAll(stored.constellations);
+      primed = true;
+    } else if (input.value || records.length) {
+      sync.saveJournal(input.value);
+      sync.saveConstellations(records);
+    }
+    remote = sync;
+  });
 
   // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
   connectLlmEngine().then((engine) => {
