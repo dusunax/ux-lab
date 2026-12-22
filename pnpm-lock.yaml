@@ -531,12 +531,6 @@ importers:
         specifier: ^6.3.5
         version: 6.4.2
 
-  apps/review-kanban:
-    devDependencies:
-      electron:
-        specifier: ^33.0.0
-        version: 33.4.11
-
   apps/mythgraph:
     dependencies:
       '@apollo/client':
@@ -846,6 +840,12 @@ importers:
         specifier: ^6.3.5
         version: 6.4.2
 
+  apps/review-kanban:
+    devDependencies:
+      electron:
+        specifier: ^33.0.0
+        version: 33.4.11
+
   apps/seasonal-project-2025:
     dependencies:
       '@google/generative-ai':
@@ -909,6 +909,31 @@ importers:
       tailwindcss:
         specifier: ^3.4.0
         version: 3.4.19
+
+  apps/seasonal-project-2026:
+    dependencies:
+      next:
+        specifier: 15.5.9
+        version: 15.5.9(react-dom@19.1.0)(react@19.1.0)
+      react:
+        specifier: 19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: 19.1.0
+        version: 19.1.0(react@19.1.0)
+    devDependencies:
+      '@types/node':
+        specifier: 20.19.27
+        version: 20.19.27
+      '@types/react':
+        specifier: 19.2.8
+        version: 19.2.8
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.8)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
   apps/stellas-archive:
     dependencies:

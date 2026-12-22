@@ -1,0 +1,167 @@
+'use client';
+
+// 화면 마크업은 React가 한 번만 그리고, 별자리·패널 동작은 lib/의 바닐라 모듈이 DOM을 직접 다룬다.
+// 이 컴포넌트는 상태가 없어서 다시 렌더링되지 않으므로 둘이 부딪히지 않는다.
+import { useEffect } from 'react';
+
+export default function Observatory() {
+  useEffect(() => {
+    import('../lib/main').then(({ startApp }) => startApp());
+  }, []);
+
+  return (
+      <main className="layout">
+          <section className="paper" id="paper" aria-labelledby="title">
+            {/* 모바일: 아래쪽 서랍 손잡이 */}
+            <button id="drawer-handle" type="button" className="drawer-handle" aria-expanded="false" aria-controls="paper-body">
+              <span className="grabber" aria-hidden="true"></span>
+              <span className="drawer-title">관측 일지</span>
+            </button>
+            <div id="paper-body" className="paper-body">
+              <header>
+                <p className="eyebrow"><span className="lamp" aria-hidden="true"></span>관측 일지 No.2026 · 맑음</p>
+                <h1 id="title">밤하늘 이어보기</h1>
+                <p className="hint">같은 문장에 나온 말끼리 선으로 이어진다.<br /><code>#태그</code>로 별을 직접 띄울 수 있다.</p>
+              </header>
+              <label className="sr-only" htmlFor="journal">올해 회고</label>
+              <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
+              <footer className="actions">
+                <button id="sample" type="button">예시 보기</button>
+                <button id="clear" type="button" className="danger">
+                  <svg className="btn-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  모두 지우기
+                </button>
+                <span id="char-count" className="char-count" aria-live="polite"></span>
+              </footer>
+              {/* 되돌릴 수 없는 동작 앞에서 한 번 묻는다. 문구는 lib/main.ts의 CONFIRMS에서 채운다 */}
+              <dialog id="confirm-dialog" className="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+                <form method="dialog">
+                  <h2 id="confirm-title"></h2>
+                  <p id="confirm-message"></p>
+                  <div className="confirm-actions">
+                    <button value="cancel" className="ghost" autoFocus>취소</button>
+                    <button id="confirm-ok" value="ok" className="danger"></button>
+                  </div>
+                </form>
+              </dialog>
+              {/* 조종 패널: 열쇠 꽂기 → 유리 덮개 열기 → 스위치 조작 */}
+              <div className="control-box" id="panel" data-state="locked">
+                <span className="screw" aria-hidden="true"></span><span className="screw" aria-hidden="true"></span>
+                <span className="screw" aria-hidden="true"></span><span className="screw" aria-hidden="true"></span>
+                <div className="lock-col">
+                  <button id="panel-lock" type="button" className="lock" aria-pressed="false" aria-label="열쇠 꽂기">
+                    <span className="mark off" aria-hidden="true">OFF</span>
+                    <span className="mark on" aria-hidden="true">ON</span>
+                    <span className="cylinder" aria-hidden="true"><span className="turn"><span className="keyway"></span><span className="bow"></span></span></span>
+                  </button>
+                  {/* 패널 위에 놓인 황동 열쇠(위에서 내려다본 모습) */}
+                  <div id="panel-hook" className="key-rest" aria-hidden="true">
+                    <svg className="key-svg" viewBox="0 0 24 62" width="22" height="57">
+                      <defs>
+                        <linearGradient id="key-brass" x1="0" x2="1">
+                          <stop offset="0" stopColor="#6b4a1c" /><stop offset="0.4" stopColor="#f3d58c" />
+                          <stop offset="0.7" stopColor="#b9893a" /><stop offset="1" stopColor="#5a3d16" />
+                        </linearGradient>
+                        <linearGradient id="key-steel" x1="0" x2="1" y1="0" y2="1">
+                          <stop offset="0" stopColor="#eef1f4" /><stop offset="0.5" stopColor="#7d838b" /><stop offset="1" stopColor="#d3d7dc" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M4 12h16a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V15a3 3 0 0 1 3-3z" fill="url(#key-brass)" />
+                      <circle cx="12" cy="16" r="2.2" fill="#121214" />
+                      <path d="M7 22.5h10M7 24.5h10" stroke="rgba(60, 40, 10, 0.45)" strokeWidth="0.6" />
+                      <rect x="8" y="28" width="8" height="3" fill="url(#key-brass)" />
+                      <path d="M9 31h6v4l2 2-2 2v3l2 2-2 2v3l2 2-2 3v6l-3 3-3-3z" fill="url(#key-brass)" />
+                      <path d="M11 33v24" stroke="rgba(60, 40, 10, 0.4)" strokeWidth="0.8" />
+                      <circle cx="12" cy="10" r="6.2" fill="none" stroke="url(#key-steel)" strokeWidth="1.5" />
+                    </svg>
+                  </div>
+                </div>
+                <div className="switch-bay">
+                  <button id="redlight" type="button" className="toggle-switch" role="switch" aria-checked="false">
+                    <span className="plate">적색등</span>
+                    <span className="engrave on" aria-hidden="true">ON</span>
+                    <span className="bat" aria-hidden="true"></span>
+                    <span className="nut" aria-hidden="true"></span>
+                    <span className="engrave off" aria-hidden="true">OFF</span>
+                  </button>
+                  <button id="labels" type="button" className="toggle-switch" role="switch" aria-checked="false">
+                    <span className="plate">별 이름</span>
+                    <span className="engrave on" aria-hidden="true">ON</span>
+                    <span className="bat" aria-hidden="true"></span>
+                    <span className="nut" aria-hidden="true"></span>
+                    <span className="engrave off" aria-hidden="true">OFF</span>
+                  </button>
+                  {/* 관측 이름표: 밤하늘 가운데 큰 글자를 바꾼다 */}
+                  <label className="year-counter">
+                    <span className="plate">관측</span>
+                    <span className="counter-window">
+                      <input id="year-input" type="text" maxLength={10} autoComplete="off" spellCheck={false} defaultValue="2026" aria-label="밤하늘 가운데 글자" />
+                    </span>
+                    <span className="engrave counter-hint" aria-hidden="true">TARGET</span>
+                  </label>
+                  {/* 별자리 이름·별자리 보기 스위치도 같은 마크업으로 이어 붙인다 */}
+                  {/* 네모난 유리 케이스: 먼 쪽(위) 경첩을 축으로 가까운 쪽이 들려 올라간다 */}
+                  <button id="panel-cover" type="button" className="glass-cover" aria-expanded="false" aria-disabled="true" aria-label="유리 덮개 열기">
+                    <span className="glass-wall top" aria-hidden="true"></span>
+                    <span className="glass-wall bottom" aria-hidden="true"></span>
+                    <span className="glass-wall left" aria-hidden="true"></span>
+                    <span className="glass-wall right" aria-hidden="true"></span>
+                    <span className="glass-face" aria-hidden="true"><span className="lift-tab">LIFT</span></span>
+                  </button>
+                  {/* 경첩은 패널에 고정돼 있고 뚜껑만 이 축을 중심으로 돈다 */}
+                  <span className="hinge left" aria-hidden="true"></span><span className="hinge right" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+            {/* 데스크톱: 일지 너비 조절 손잡이 */}
+            <div id="resize-handle" className="resize-handle" role="separator" aria-orientation="vertical" aria-label="일지 너비 조절" aria-controls="paper" tabIndex={0}></div>
+          </section>
+
+          <div id="drawer-scrim" className="drawer-scrim" hidden></div>
+
+          <section className="sky-wrap" aria-label="회고 지식 그래프">
+            <svg id="sky" className="hide-labels" role="img" aria-label="입력한 글에서 만든 지식 그래프"></svg>
+            {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
+            <button id="fullscreen" type="button" className="fullscreen-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">
+              <svg className="icon-enter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
+              <svg className="icon-exit" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" /></svg>
+            </button>
+            <p id="empty" className="empty"><span className="empty-text">맑은 밤이다.<br />첫 문장을 쓰면 별이 뜰 것 같다.</span></p>
+
+            {/* 누르면 그 종류의 별만 남기는 필터. 다시 누르면 풀린다 */}
+            <ul className="legend" aria-label="별 종류 필터">
+              <li className="t-time"><button type="button" data-filter="time" aria-pressed="false"><i></i>시간 <span data-count="time">0</span></button></li>
+              <li className="t-emotion"><button type="button" data-filter="emotion" aria-pressed="false"><i></i>감정 <span data-count="emotion">0</span></button></li>
+              <li className="t-person"><button type="button" data-filter="person" aria-pressed="false"><i></i>사람 <span data-count="person">0</span></button></li>
+              <li className="t-place"><button type="button" data-filter="place" aria-pressed="false"><i></i>장소 <span data-count="place">0</span></button></li>
+              <li className="t-topic"><button type="button" data-filter="topic" aria-pressed="false"><i></i>그 밖의 말 <span data-count="topic">0</span></button></li>
+            </ul>
+            <p id="stats" className="stats" aria-live="polite"></p>
+
+            <aside id="detail" className="detail" hidden>
+              <header>
+                <div>
+                  <p className="detail-kicker">관측 기록</p>
+                  <h2 id="detail-title"></h2>
+                </div>
+                <button id="detail-close" type="button" aria-label="닫기">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+                </button>
+              </header>
+              <p id="detail-meta" className="meta"></p>
+              <div id="detail-sentences" className="sentences"></div>
+              <div id="detail-relations-wrap" hidden>
+                <h3>관계</h3>
+                <dl id="detail-relations" className="relations"></dl>
+              </div>
+              <div id="detail-neighbors-wrap">
+                <h3 id="detail-neighbors-title">함께 나온 말</h3>
+                <div id="detail-neighbors" className="chips"></div>
+              </div>
+            </aside>
+          </section>
+        </main>
+  );
+}

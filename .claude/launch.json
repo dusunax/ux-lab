@@ -4,8 +4,23 @@
     {
       "name": "cat-game",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@ux-lab/cat-game", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@ux-lab/cat-game",
+        "dev"
+      ],
       "port": 5180
+    },
+    {
+      "name": "seasonal-project-2026",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@ux-lab/seasonal-project-2026",
+        "run",
+        "dev"
+      ],
+      "port": 3226
     }
   ]
 }
