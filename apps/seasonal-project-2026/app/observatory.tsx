@@ -86,7 +86,7 @@ export default function Observatory() {
                     <span className="nut" aria-hidden="true"></span>
                     <span className="engrave off" aria-hidden="true">OFF</span>
                   </button>
-                  <button id="labels" type="button" className="toggle-switch" role="switch" aria-checked="true">
+                  <button id="labels" type="button" className="toggle-switch" role="switch" aria-checked="false">
                     <span className="plate">별 이름</span>
                     <span className="engrave on" aria-hidden="true">ON</span>
                     <span className="bat" aria-hidden="true"></span>
@@ -122,7 +122,7 @@ export default function Observatory() {
           <div id="drawer-scrim" className="drawer-scrim" hidden></div>
 
           <section className="sky-wrap" aria-label="회고 지식 그래프">
-            <svg id="sky" role="img" aria-label="입력한 글에서 만든 지식 그래프"></svg>
+            <svg id="sky" className="hide-labels" role="img" aria-label="입력한 글에서 만든 지식 그래프"></svg>
             {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
             <button id="fullscreen" type="button" className="fullscreen-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">
               <svg className="icon-enter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
