@@ -158,6 +158,12 @@ export function startApp() {
   bindSwitch($('#labels'), (on) => sky.classList.toggle('hide-labels', !on));
 
   $('#detail-close').addEventListener('click', () => pick(null));
+  // 밤하늘 위에 겹친 범례·버튼 줄의 빈 곳(칩·버튼 사이 틈)도 밤하늘 배경처럼 눌리면 선택을 푼다.
+  // 폰에서는 범례 줄이 화면 너비를 다 덮어, 위쪽 빈 하늘을 누르면 이 줄에 닿는다
+  $('.sky-wrap').addEventListener('pointerdown', (event) => {
+    const target = event.target as Element;
+    if (target.matches('.legend, .sky-tools')) pick(null);
+  });
   // Esc는 가장 위에 열린 것 하나만 닫는다: 확인 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
