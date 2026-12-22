@@ -168,14 +168,19 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     reheat(0.3);
   });
 
-  svg.addEventListener('pointerup', () => {
+  // 손을 떼면 끝내고, 끊기면(pointercancel·포인터 놓침) 고르지 않고 끝낸다.
+  // 끝내지 않으면 drag가 남아 가리키기가 막히고 그리기 루프가 멈추지 않는다.
+  function endDrag(cancelled: boolean) {
     if (!drag) return;
     const { node, moved } = drag;
     drag = null;
     node.fx = null;
     node.fy = null;
-    if (!moved) select(selected === node.id ? null : node.id);
-  });
+    if (!moved && !cancelled) select(selected === node.id ? null : node.id);
+  }
+  svg.addEventListener('pointerup', () => endDrag(false));
+  svg.addEventListener('pointercancel', () => endDrag(true));
+  svg.addEventListener('lostpointercapture', () => endDrag(true));
 
   svg.addEventListener('pointerdown', () => { if (selected) select(null); });
 

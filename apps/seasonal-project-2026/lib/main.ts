@@ -131,8 +131,11 @@ export function startApp() {
   bindSwitch($('#labels'), (on) => sky.classList.toggle('hide-labels', !on));
 
   $('#detail-close').addEventListener('click', () => pick(null));
+  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인 팝업(스스로 닫힘) → 모바일 서랍 → 고른 별
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') pick(null);
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (drawer.isOpen) drawer.close();
+    else pick(null);
   });
   initFullscreen($('.sky-wrap'), $('#fullscreen'));
 

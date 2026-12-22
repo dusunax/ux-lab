@@ -37,10 +37,13 @@ export function initResizeHandle(layout: HTMLElement, handle: HTMLElement) {
     if (!handle.hasPointerCapture(event.pointerId)) return;
     apply(event.clientX - layout.getBoundingClientRect().left, false);
   });
-  handle.addEventListener('pointerup', () => {
+  // 끊겨도(pointercancel·포인터 놓침) 끝낸다. lostpointercapture는 pointerup 뒤에도 오므로 한 번만 처리한다.
+  function endResize() {
+    if (!layout.classList.contains('resizing')) return;
     layout.classList.remove('resizing');
     saveWidth(width);
-  });
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) => handle.addEventListener(type, endResize));
   handle.addEventListener('dblclick', () => apply(PAPER_DEFAULT));
   handle.addEventListener('keydown', (event) => {
     const step = ({ ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP } as Record<string, number>)[event.key];
@@ -61,6 +64,9 @@ interface DrawerParts {
 
 export interface Drawer {
   open(): void;
+  close(): void;
+  // 모바일에서 서랍이 열려 화면을 덮고 있는가
+  readonly isOpen: boolean;
 }
 
 export function initDrawer({ paper, body, handle, scrim }: DrawerParts): Drawer {
@@ -106,17 +112,29 @@ export function initDrawer({ paper, body, handle, scrim }: DrawerParts): Drawer 
     const closed = closedOffset();
     setOpen(open ? offset < closed * SNAP_RATIO : offset < closed * (1 - SNAP_RATIO));
   });
+  // 끌다가 끊기면 끌기 전 상태로 되돌린다
+  function cancelDrag() {
+    if (!drag) return;
+    drag = null;
+    paper.classList.remove('dragging');
+    setOpen(open);
+  }
+  handle.addEventListener('pointercancel', cancelDrag);
+  handle.addEventListener('lostpointercapture', cancelDrag);
   // 키보드(Enter·Space)로 누른 경우: 포인터 이벤트 없이 click만 온다
   handle.addEventListener('click', (event) => {
     if (event.detail === 0) setOpen(!open);
   });
   scrim.addEventListener('click', () => setOpen(false));
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && open) setOpen(false);
-  });
   mobile.addEventListener('change', () => setOpen(false));
   setOpen(false);
-  return { open: () => setOpen(true) };
+  return {
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+    get isOpen() {
+      return open && mobile.matches;
+    },
+  };
 }
 
 // 밤하늘 영역만 전체 화면으로 띄운다. 버튼을 다시 누르거나 Esc를 누르면 돌아온다.
