@@ -180,7 +180,7 @@ export default function Observatory() {
                   <button id="cname-edit" type="button" className="cname-edit">별자리 이름 짓기</button>
                 </p>
                 <form id="cname-form" className="cname-form" hidden>
-                  <input id="cname-input" type="text" aria-label="별자리 이름" placeholder="비우고 지으면 이름을 지운다" autoComplete="off" />
+                  <input id="cname-input" type="text" aria-label="별자리 이름" placeholder="비우고 지으면 별자리를 지운다" autoComplete="off" />
                   <button type="submit">짓기</button>
                   <button id="cname-cancel" type="button">취소</button>
                 </form>

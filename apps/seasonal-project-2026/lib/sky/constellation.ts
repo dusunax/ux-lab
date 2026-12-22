@@ -338,7 +338,8 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     shown.forEach((record, id) => {
       let text = nameEls.get(id);
       if (!text) {
-        text = el('text', { class: 'constellation-name' }, layers.names);
+        // 마우스·터치용 손잡이다. 키보드와 스크린 리더는 별과 별자리 목록으로 같은 별자리를 고른다
+        text = el('text', { class: 'constellation-name', 'aria-hidden': 'true' }, layers.names);
         bindName(text, id);
         nameEls.set(id, text);
       }

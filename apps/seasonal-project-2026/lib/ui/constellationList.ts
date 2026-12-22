@@ -23,6 +23,7 @@ export function initConstellationList({ getGraph, onPick, onRemove }: ListOption
   const button = $('#clist-btn');
   const items = $('#clist-items');
   const empty = $('#clist-empty');
+  const closeButton = $<HTMLButtonElement>('#clist-close');
   let records: readonly ConstellationRecord[] = [];
 
   function render() {
@@ -50,8 +51,14 @@ export function initConstellationList({ getGraph, onPick, onRemove }: ListOption
       });
       const removeButton = create('button', { className: 'clist-remove', text: '지우기' });
       removeButton.type = 'button';
-      removeButton.setAttribute('aria-label', `${name} 이름 지우기`);
-      removeButton.addEventListener('click', () => onRemove(id));
+      removeButton.setAttribute('aria-label', `${name} 별자리 지우기`);
+      removeButton.addEventListener('click', () => {
+        const index = [...items.querySelectorAll('.clist-remove')].indexOf(removeButton);
+        onRemove(id); // 목록이 곧바로 다시 그려져 누른 버튼이 사라진다
+        // 포커스를 같은 자리의 다음 항목, 없으면 바로 위 항목, 다 지웠으면 닫기 버튼으로 옮긴다
+        const rest = items.querySelectorAll<HTMLButtonElement>('.clist-remove');
+        (rest[Math.min(index, rest.length - 1)] ?? closeButton).focus();
+      });
       return create('li', { className: `t-${type}${here ? '' : ' absent'}` }, [pickButton, removeButton]);
     }));
     empty.hidden = records.length > 0;
@@ -62,15 +69,16 @@ export function initConstellationList({ getGraph, onPick, onRemove }: ListOption
     button.setAttribute('aria-expanded', String(open));
     render();
   }
+  // 닫을 때 포커스가 목록 안에 있었으면 목록 버튼으로 돌려준다(숨겨진 요소에 포커스가 남지 않게)
   function close() {
-    if (!panel.hidden) setOpen(false);
+    if (panel.hidden) return;
+    const hadFocus = panel.contains(document.activeElement);
+    setOpen(false);
+    if (hadFocus) button.focus();
   }
 
   button.addEventListener('click', () => setOpen(panel.hidden));
-  $('#clist-close').addEventListener('click', () => {
-    close();
-    button.focus();
-  });
+  closeButton.addEventListener('click', close);
 
   return {
     setConstellations(next) {
