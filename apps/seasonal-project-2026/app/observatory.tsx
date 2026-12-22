@@ -123,11 +123,18 @@ export default function Observatory() {
 
           <section className="sky-wrap" aria-label="회고 지식 그래프">
             <svg id="sky" className="hide-labels" role="img" aria-label="입력한 글에서 만든 지식 그래프"></svg>
-            {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
-            <button id="fullscreen" type="button" className="fullscreen-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">
-              <svg className="icon-enter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
-              <svg className="icon-exit" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" /></svg>
-            </button>
+            <div className="sky-tools">
+              {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
+              <button id="fullscreen" type="button" className="sky-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">
+                <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
+                <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" /></svg>
+              </button>
+              {/* 잔잔한 배경음. 브라우저는 누르기 전에는 소리를 낼 수 없어 처음에는 꺼져 있다 */}
+              <button id="sound" type="button" className="sky-btn" aria-label="배경음 켜기" aria-pressed="false">
+                <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 6l4 4M15 6l-4 4" /></svg>
+                <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11.5 5.5a3.5 3.5 0 0 1 0 5M13.5 3.5a6.5 6.5 0 0 1 0 9" /></svg>
+              </button>
+            </div>
             <p id="empty" className="empty"><span className="empty-text">맑은 밤이다.<br />첫 문장을 쓰면 별이 뜰 것 같다.</span></p>
 
             {/* 누르면 그 종류의 별만 남기는 필터. 다시 누르면 풀린다 */}
