@@ -139,6 +139,9 @@ export function createAmbient(): Ambient {
   }
 
   function setup() {
+    // iPhone은 Web Audio를 무음 스위치에 따라 끈다. 재생용 세션으로 알려 버튼으로 켠 소리는 들리게 한다(Safari 16.4+)
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
     ctx = new AudioContext();
     master = ctx.createGain();
     master.gain.value = 0;
@@ -193,6 +196,18 @@ export function createAmbient(): Ambient {
     return hz(degreeOf(label) + VOICES[type].octave * 12);
   }
 
+  // 화음·종소리 예약. 오디오가 멈춘 동안 돌면 멈춘 시각에 음이 쌓여 다시 켤 때 한꺼번에 울리므로,
+  // 오디오를 멈출 때는 반드시 함께 멈춘다
+  function startTimers() {
+    stopTimers();
+    chordTimer = setInterval(nextChord, CHORD_EVERY_MS);
+    twinkleTimer = setTimeout(twinkle, TWINKLE_MIN_MS);
+  }
+  function stopTimers() {
+    clearInterval(chordTimer);
+    clearTimeout(twinkleTimer);
+  }
+
   function setOn(next: boolean) {
     if (!supported || next === on) return;
     on = next;
@@ -203,12 +218,10 @@ export function createAmbient(): Ambient {
       const t = ctx!.currentTime;
       master.gain.cancelScheduledValues(t);
       master.gain.setTargetAtTime(MASTER_GAIN, t, FADE_S / 3);
-      chordTimer = setInterval(nextChord, CHORD_EVERY_MS);
-      twinkleTimer = setTimeout(twinkle, TWINKLE_MIN_MS);
+      startTimers();
       return;
     }
-    clearInterval(chordTimer);
-    clearTimeout(twinkleTimer);
+    stopTimers();
     if (!ctx) return;
     const t = ctx.currentTime;
     master.gain.cancelScheduledValues(t);
@@ -221,8 +234,13 @@ export function createAmbient(): Ambient {
   if (supported) {
     document.addEventListener('visibilitychange', () => {
       if (!ctx || !on) return;
-      if (document.hidden) void ctx.suspend();
-      else void ctx.resume();
+      if (document.hidden) {
+        stopTimers();
+        void ctx.suspend();
+      } else {
+        void ctx.resume();
+        startTimers();
+      }
     });
   }
 

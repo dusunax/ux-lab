@@ -154,6 +154,5 @@ export function initFullscreen(target: HTMLElement, button: HTMLElement) {
   document.addEventListener('fullscreenchange', () => {
     const on = document.fullscreenElement === target;
     button.setAttribute('aria-pressed', String(on));
-    button.setAttribute('aria-label', on ? '전체 화면 끝내기' : '밤하늘 전체 화면');
   });
 }

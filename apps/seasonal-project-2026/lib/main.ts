@@ -157,7 +157,6 @@ export function startApp() {
   soundButton.addEventListener('click', () => {
     ambient.setOn(!ambient.on);
     soundButton.setAttribute('aria-pressed', String(ambient.on));
-    soundButton.setAttribute('aria-label', ambient.on ? '배경음 끄기' : '배경음 켜기');
   });
 
   input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
