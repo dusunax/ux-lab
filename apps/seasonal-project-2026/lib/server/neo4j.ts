@@ -13,8 +13,9 @@ export function neo4jEnabled(): boolean {
 }
 
 function getDriver(): Driver {
-  const { NEO4J_URI: uri, NEO4J_USERNAME: username, NEO4J_PASSWORD: password } = process.env;
-  const key = `${uri}\n${username}\n${password}`;
+  const { NEO4J_URI: uri, NEO4J_USERNAME: username, NEO4J_PASSWORD: password, NEO4J_DATABASE: database } = process.env;
+  // 데이터베이스만 바뀌어도 그쪽에 유일 제약을 다시 만들도록 함께 가린다
+  const key = `${uri}\n${username}\n${password}\n${database ?? ''}`;
   if (cache.seasonalNeo4jConn?.key !== key) {
     void cache.seasonalNeo4jConn?.driver.close();
     schemaReady = null;
