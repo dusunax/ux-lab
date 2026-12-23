@@ -33,7 +33,7 @@ function debounced(send: () => Promise<Response>, label: string) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       warned = false;
     } catch (error) {
-      if (!warned) console.warn(`${label} Neo4j 저장 실패, 브라우저에는 저장돼 있다:`, error);
+      if (!warned) console.warn(`원격 저장소에 ${label} 저장을 못 했다. 브라우저에는 저장돼 있다.`, error);
       warned = true; // 같은 실패를 입력마다 되풀이해 알리지 않는다
     }
   };

@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   try {
     return NextResponse.json({ enabled: true, ...(await loadJournal(user)) });
   } catch (error) {
-    console.error('일지 불러오기 실패:', error);
+    console.error('Neo4j에서 일지를 불러오지 못했다.', error);
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
   }
 }
@@ -34,7 +34,7 @@ export async function PUT(request: Request) {
   try {
     return NextResponse.json({ updatedAt: await saveJournal(body.user, body.text) });
   } catch (error) {
-    console.error('일지 저장 실패:', error);
+    console.error('Neo4j에 일지를 저장하지 못했다.', error);
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
   }
 }

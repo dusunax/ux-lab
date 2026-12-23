@@ -1,4 +1,4 @@
-# 로컬 개발용 Neo4j. 이 Mac에서만 접속하도록 127.0.0.1에만 연다.
+# 로컬 개발용 Neo4j. 현재 로컬에서만 접속하도록 127.0.0.1에만 연다.
 # 실행: docker compose --env-file .env.local up -d   (Neo4j Browser: http://localhost:7474)
 services:
   neo4j:
@@ -8,7 +8,7 @@ services:
       - "127.0.0.1:7474:7474"
       - "127.0.0.1:7687:7687"
     environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?.env.local에 NEO4J_PASSWORD를 넣어야 한다}
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?NEO4J_PASSWORD가 비어 있다. .env.local에 넣고 --env-file .env.local로 실행한다}
     volumes:
       - neo4j-data:/data
 

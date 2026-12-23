@@ -22,7 +22,7 @@ export async function PUT(request: Request) {
     await saveConstellations(body.user, records);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error('별자리 저장 실패:', error);
+    console.error('Neo4j에 별자리를 저장하지 못했다.', error);
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
   }
 }
