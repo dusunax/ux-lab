@@ -46,6 +46,7 @@ const SCHEMA = [
 ];
 
 function ensureSchema(): Promise<void> {
+  getDriver(); // 접속 정보가 바뀌었으면 여기서 연결을 새로 만들고 schemaReady를 비워, 이번 요청부터 제약을 만든다
   schemaReady ??= (async () => {
     const session = openSession();
     try {
