@@ -130,7 +130,7 @@ flowchart LR
 
 ## 원격 저장소
 
-설정했을 때만 켜지는 원격 저장소다. Neo4j로 만든다. 서버에 접속 정보가 없으면 지금처럼 브라우저에만 저장한다. 로그인은 아직 없고, 브라우저마다 만든 임시 사용자 id를 주인으로 쓴다. 지금은 Docker로 현재 로컬에 임시로 띄워 1인용으로 쓴다.
+설정했을 때만 켜지는 원격 저장소다. Neo4j로 만든다. 서버에 접속 정보가 없으면 지금처럼 브라우저에만 저장한다. 로그인은 아직 없고, 브라우저마다 만든 임시 사용자 id를 주인으로 쓴다. 지금은 Neo4j AuraDB Free에 1인용으로 쓴다.
 
 ### 켜기
 
@@ -138,7 +138,7 @@ flowchart LR
 
 **원격(AuraDB Free)**: [Neo4j Aura](https://console.neo4j.io)에서 Free 인스턴스를 만들면 접속 정보 파일을 받는다. 그 파일의 `NEO4J_URI`(`neo4j+s://…`), `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`를 `.env.local`에 옮긴다. 비밀번호는 이때 한 번만 보이니 파일을 잃지 않게 둔다. Free 인스턴스는 노드 20만 개·관계 40만 개까지 쓸 수 있고, 30일 동안 쓰지 않으면 자동으로 삭제된다. 저장소에 닿지 못하는 동안에는 브라우저에만 저장하고, 다시 닿은 뒤 열면 그동안 바뀐 값을 올린다.
 
-**로컬(Docker)**: `NEO4J_PASSWORD`를 채운 뒤 Neo4j를 띄운다. 비밀번호는 8자 이상이어야 한다. 원격 저장소를 붙이기 전까지 임시로 쓴다.
+**로컬(Docker)**: `NEO4J_PASSWORD`를 채운 뒤 Neo4j를 띄운다. 비밀번호는 8자 이상이어야 한다. Aura 없이 현재 로컬에서만 확인할 때 쓴다.
 
 ```bash
 cd apps/seasonal-project-2026 && docker compose --env-file .env.local up -d
