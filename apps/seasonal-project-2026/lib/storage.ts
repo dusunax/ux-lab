@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   paperWidth: 'year-constellation-2026:paper-width',
   constellations: 'year-constellation-2026:constellations',
   user: 'year-constellation-2026:user',
+  unsynced: 'year-constellation-2026:unsynced',
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
