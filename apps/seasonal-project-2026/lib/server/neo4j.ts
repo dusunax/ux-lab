@@ -1,9 +1,11 @@
 // Neo4j 연결(서버 전용). Route Handler에서만 import한다. 접속 정보는 서버 환경변수로만 받는다.
 // 세 값(NEO4J_URI·NEO4J_USERNAME·NEO4J_PASSWORD)이 모두 있을 때만 켜지고, 없으면 앱은 브라우저 저장만 쓴다.
+// 로컬 Docker(bolt://)와 AuraDB 같은 원격 저장소(neo4j+s://)를 같은 코드로 쓴다. NEO4J_DATABASE는 있을 때만 쓴다.
 import neo4j, { type Driver, type ManagedTransaction } from 'neo4j-driver';
 
-// 개발 중 핫 리로드로 모듈이 다시 실행돼도 연결을 하나만 쓴다
-const cache = globalThis as { seasonalNeo4j?: Driver };
+// 개발 중 핫 리로드로 모듈이 다시 실행돼도 연결을 하나만 쓴다.
+// .env.local을 고치면 dev 서버가 환경변수를 다시 읽으므로, 접속 정보가 바뀌면 연결을 새로 만든다
+const cache = globalThis as { seasonalNeo4jConn?: { driver: Driver; key: string } };
 let schemaReady: Promise<void> | null = null;
 
 export function neo4jEnabled(): boolean {
@@ -11,15 +13,25 @@ export function neo4jEnabled(): boolean {
 }
 
 function getDriver(): Driver {
-  if (!cache.seasonalNeo4j) {
-    cache.seasonalNeo4j = neo4j.driver(
-      process.env.NEO4J_URI!,
-      neo4j.auth.basic(process.env.NEO4J_USERNAME!, process.env.NEO4J_PASSWORD!),
-      // 꺼져 있으면 오래 붙잡지 않고 바로 실패해, 화면은 브라우저 저장만으로 계속 돈다
-      { disableLosslessIntegers: true, connectionTimeout: 3000, connectionAcquisitionTimeout: 5000, maxTransactionRetryTime: 3000 },
+  const { NEO4J_URI: uri, NEO4J_USERNAME: username, NEO4J_PASSWORD: password } = process.env;
+  const key = `${uri}\n${username}\n${password}`;
+  if (cache.seasonalNeo4jConn?.key !== key) {
+    void cache.seasonalNeo4jConn?.driver.close();
+    schemaReady = null;
+    const driver = neo4j.driver(
+      uri!,
+      neo4j.auth.basic(username!, password!),
+      // 꺼져 있으면 오래 붙잡지 않고 실패해, 화면은 브라우저 저장만으로 계속 돈다. 원격(Aura) 첫 연결이 2초 남짓 걸려 연결 대기는 5초로 둔다
+      { disableLosslessIntegers: true, connectionTimeout: 5000, connectionAcquisitionTimeout: 5000, maxTransactionRetryTime: 3000 },
     );
+    cache.seasonalNeo4jConn = { driver, key };
   }
-  return cache.seasonalNeo4j;
+  return cache.seasonalNeo4jConn.driver;
+}
+
+function openSession(defaultAccessMode?: 'READ' | 'WRITE') {
+  const database = process.env.NEO4J_DATABASE || undefined;
+  return getDriver().session({ database, defaultAccessMode });
 }
 
 // 유일 제약은 처음 한 번만 만든다. Community 판에서도 되는 단일 속성 제약만 쓴다
@@ -34,7 +46,7 @@ const SCHEMA = [
 
 function ensureSchema(): Promise<void> {
   schemaReady ??= (async () => {
-    const session = getDriver().session();
+    const session = openSession();
     try {
       for (const statement of SCHEMA) await session.run(statement);
     } finally {
@@ -49,7 +61,7 @@ function ensureSchema(): Promise<void> {
 
 export async function read<T>(work: (tx: ManagedTransaction) => Promise<T>): Promise<T> {
   await ensureSchema();
-  const session = getDriver().session({ defaultAccessMode: neo4j.session.READ });
+  const session = openSession(neo4j.session.READ);
   try {
     return await session.executeRead(work);
   } finally {
@@ -59,7 +71,7 @@ export async function read<T>(work: (tx: ManagedTransaction) => Promise<T>): Pro
 
 export async function write<T>(work: (tx: ManagedTransaction) => Promise<T>): Promise<T> {
   await ensureSchema();
-  const session = getDriver().session({ defaultAccessMode: neo4j.session.WRITE });
+  const session = openSession(neo4j.session.WRITE);
   try {
     return await session.executeWrite(work);
   } finally {
