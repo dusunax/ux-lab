@@ -8,6 +8,7 @@
     "start": "next start -p 3226"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "neo4j-driver": "^5.28.3",
     "next": "15.5.9",
     "react": "19.1.0",
