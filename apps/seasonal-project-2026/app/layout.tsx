@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import './styles/observatory.css';
 import './styles/panel.css';
 
@@ -24,7 +25,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Vercel Web Analytics. 로컬 dev 서버에서는 방문을 보내지 않는다 */}
+        <Analytics />
+      </body>
     </html>
   );
 }
