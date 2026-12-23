@@ -912,6 +912,9 @@ importers:
 
   apps/seasonal-project-2026:
     dependencies:
+      neo4j-driver:
+        specifier: ^5
+        version: 5.28.3
       next:
         specifier: 15.5.9
         version: 15.5.9(react-dom@19.1.0)(react@19.1.0)

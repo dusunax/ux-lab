@@ -16,7 +16,7 @@ Next.js(App Router) 앱이다. 모노레포 루트에서 실행한다.
 pnpm --filter @ux-lab/seasonal-project-2026 run dev
 ```
 
-http://localhost:3226 에서 열린다. 별도 설정 없이 규칙 엔진만으로 동작하고, 글은 브라우저 밖으로 나가지 않는다.
+http://localhost:3226 에서 열린다. 별도 설정 없이 규칙 엔진만으로 동작하고, 글은 브라우저 밖으로 나가지 않는다. [원격 저장소](#원격-저장소)를 설정했을 때만 글과 별자리를 그쪽에도 저장한다.
 
 ## 동작
 
@@ -33,7 +33,7 @@ http://localhost:3226 에서 열린다. 별도 설정 없이 규칙 엔진만으
 - 범례를 누르면 그 종류의 별과 거기 닿은 선만 남는다.
 - 전체 화면 버튼으로 밤하늘만 크게 띄운다.
 - 소리 버튼을 누르면 잔잔한 배경음이 흐른다. 처음에는 꺼져 있다. 배경음이 켜져 있으면 별을 고르거나 새 별이 뜰 때 그 별의 음이 울린다.
-- 글, 일지 너비, 관측 이름표, 별자리는 브라우저 `localStorage`에 저장한다. 별자리는 `{ version: 2, owner, journal, constellations: [{ id, name, anchor, members }] }` 모양으로 저장해, 나중에 사용자별 그래프 저장소로 옮길 수 있게 둔다. 이전 형식(`{ 가운데 별: 이름 }`)은 처음 불러올 때 이 형식으로 바꾸고, 구성원은 가운데 별이 하늘에 나타날 때 채운다.
+- 글, 일지 너비, 관측 이름표, 별자리는 브라우저 `localStorage`에 저장한다. 별자리는 `{ version: 2, owner, journal, constellations: [{ id, name, anchor, members }] }` 모양으로 저장해, 나중에 사용자별 그래프 저장소로 옮길 수 있게 둔다. `owner`는 처음 방문할 때 브라우저마다 만드는 임시 사용자 id(`anon-<uuid>`)다. 로그인을 붙이면 이 임시 id의 저장값을 로그인한 사용자에게 옮긴다. 원격 저장소가 켜져 있으면 같은 값을 그쪽에도 쓴다. 이전 형식(`{ 가운데 별: 이름 }`)은 처음 불러올 때 이 형식으로 바꾸고, 구성원은 가운데 별이 하늘에 나타날 때 채운다.
 
 ### 데스크톱과 모바일
 
@@ -128,6 +128,55 @@ flowchart LR
 - 입력하는 동안은 규칙 결과가 바로 뜨고, 입력이 멈추면 아직 AI가 읽지 않은 문장만 보내 결과를 갈아 끼운다.
 - 새 입력이 오면 진행 중인 요청을 취소한다. 실패하거나 20초를 넘기면 규칙 결과를 그대로 둔다.
 
+## 원격 저장소
+
+설정했을 때만 켜지는 원격 저장소다. Neo4j로 만든다. 서버에 접속 정보가 없으면 지금처럼 브라우저에만 저장한다. 로그인은 아직 없고, 브라우저마다 만든 임시 사용자 id를 주인으로 쓴다. 지금은 Docker로 현재 로컬에 임시로 띄워 1인용으로 쓴다.
+
+### 켜기
+
+앱 폴더의 `.env.example`을 `.env.local`로 복사하고 `NEO4J_PASSWORD`를 채운 뒤 Neo4j를 띄운다. 비밀번호는 8자 이상이어야 한다.
+
+```bash
+cd apps/seasonal-project-2026 && docker compose --env-file .env.local up -d
+```
+
+Neo4j Browser는 http://localhost:7474 에서 열린다. 포트는 `127.0.0.1`에만 연다. dev 서버를 다시 띄우면 Neo4j에 연결된다.
+
+### 동작
+
+- 처음 열 때 `GET /api/journal`로 원격 저장소에 저장된 일지를 묻는다. 있으면 그 글과 별자리로 브라우저 값을 덮고, 없으면 브라우저 값을 올린다. 다만 원격 저장소에 아직 못 올린 변경이 있거나 값이 오기 전에 이미 쓰기 시작했으면, 브라우저 값을 지키려고 덮지 않고 올린다. 못 올린 변경은 글이나 별자리를 바꿀 때 표시해 두고, 바뀐 값이 모두 저장되면 지운다.
+- 그다음부터는 글과 별자리가 바뀔 때마다 2초 기다렸다가 `PUT /api/journal`, `PUT /api/constellations`로 쓴다. 저장 요청은 하나씩 보내고, 보내는 동안 또 바뀌면 끝난 뒤 마지막 값을 다시 보낸다. 탭을 닫을 때 기다리던 저장은 바로 보낸다.
+- 서버는 브라우저가 보낸 그래프를 믿지 않는다. 원문만 받아 같은 규칙 엔진으로 다시 분석하고, 한 트랜잭션에서 그 일지의 문장·언급·관계를 바꿔 쓴다.
+- 원격 저장소가 꺼져 있거나 연결되지 않으면 몇 초 안에 포기하고, 브라우저 저장만으로 계속 쓸 수 있다.
+- 접속 정보(`NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`)는 서버 환경변수로만 읽는다. 브라우저에는 켜졌는지만 알린다.
+
+### 그래프 모델
+
+```mermaid
+flowchart LR
+  user((User)) -- OWNS --> journal((Journal))
+  journal -- CONTAINS --> sentence((Sentence))
+  sentence -- "MENTIONS<br/>surface, role" --> entity((Entity))
+  entity -- "RELATES<br/>P710 · P276 · P585 · P828" --> entity
+  journal -- HAS_ENTITY --> entity
+  journal -- HAS_CONSTELLATION --> constellation((Constellation))
+  constellation -- ANCHORED_AT --> entity
+  constellation -- HAS_MEMBER --> entity
+```
+
+- `Entity`는 별 하나다. 일지 안에서 별 이름(`label`)으로 유일하고, 종류·별 목록 번호(OJ)·달을 함께 둔다.
+- `RELATES`는 [관계](#관계)의 네 가지다. 근거 문장 id를 함께 둔다.
+- 함께 나온 말을 잇는 선(공출현)은 저장하지 않는다. 같은 문장을 `MENTIONS`하는 두 별을 세는 질의로 구한다.
+- 별자리는 이름 지을 때의 구성원을 그대로 둔다. 글에서 사라진 구성원도 별자리가 가리키는 동안은 지우지 않는다.
+
+예를 들어 별 사이 공출현 선은 이렇게 구한다.
+
+```cypher
+MATCH (:Journal {id: $journalId})-[:CONTAINS]->(s)-[:MENTIONS]->(a), (s)-[:MENTIONS]->(b)
+WHERE a.label < b.label
+RETURN a.label AS source, b.label AS target, count(s) AS weight
+```
+
 ## 디자인
 
 밤에 별 관측소에 간 장면을 콘셉트로 삼았다.
@@ -185,9 +234,12 @@ seasonal-project-2026/
 │   ├── styles/
 │   │   ├── observatory.css     # 관측소 테마
 │   │   └── panel.css           # 조종 패널
-│   └── api/analyze/
-│       ├── route.ts            # LLM 분석 프록시
-│       └── llm.ts              # 서버 전용 LLM 호출(키·모델·프롬프트)
+│   └── api/
+│       ├── analyze/
+│       │   ├── route.ts        # LLM 분석 프록시
+│       │   └── llm.ts          # 서버 전용 LLM 호출(키·모델·프롬프트)
+│       ├── journal/route.ts    # 일지 불러오기·저장(Neo4j)
+│       └── constellations/route.ts # 별자리 저장(Neo4j)
 ├── lib/
 │   ├── main.ts                 # 화면 동작을 잇는 시작점: 입력, 저장, 확인 팝업
 │   ├── analysis/
@@ -200,7 +252,13 @@ seasonal-project-2026/
 │   │       ├── stopwords.ts    # 불용어, 한 글자 명사
 │   │       └── llm.ts          # LLM 엔진(클라이언트). /api/analyze에 문장만 보낸다
 │   ├── model/
-│   │   └── constellations.ts   # 별자리 저장 모델(구성원 고정), 이전 형식 변환
+│   │   ├── user.ts             # 임시 사용자 id
+│   │   ├── constellations.ts   # 별자리 저장 모델(구성원 고정), 이전 형식 변환
+│   │   └── remoteStore.ts      # Neo4j 저장소와 브라우저 동기화
+│   ├── server/                 # 서버 전용(Route Handler에서만 import)
+│   │   ├── neo4j.ts            # 드라이버, 유일 제약, 읽기·쓰기 트랜잭션
+│   │   ├── journalStore.ts     # 일지 그래프 저장·조회
+│   │   └── validate.ts         # API 입력 검사
 │   ├── audio/
 │   │   └── ambient.ts          # 배경음과 별 소리(Web Audio 합성)
 │   ├── sky/
@@ -219,8 +277,9 @@ seasonal-project-2026/
 │   ├── dom.ts                  # DOM 조회·생성 도우미
 │   ├── storage.ts              # localStorage 키와 읽기·쓰기
 │   └── sample.ts               # 예시 글
-└── docs/
-    └── llm-plan.md             # LLM 연결 계획
+├── docs/
+│   └── llm-plan.md             # LLM 연결 계획
+└── docker-compose.yml          # 로컬 Neo4j
 ```
 
 화면 마크업은 React가 한 번만 그리고, 별자리·패널 동작은 `lib/`의 모듈이 DOM을 직접 다룬다. 컴포넌트에 상태가 없어 다시 렌더링되지 않으므로 둘이 부딪히지 않는다. 같은 이유로 개발 모드의 effect 두 번 실행(`reactStrictMode`)은 껐다.

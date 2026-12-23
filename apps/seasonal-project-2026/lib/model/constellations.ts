@@ -1,10 +1,10 @@
-// 별자리 저장 모델. 나중에 Neo4j의 (:User)-[:OWNS]->(:Journal)-[:HAS_CONSTELLATION]->(:Constellation)
+// 별자리 저장 모델. 주인은 임시 사용자 id(lib/model/user.ts)다. 나중에 Neo4j의 (:User)-[:OWNS]->(:Journal)-[:HAS_CONSTELLATION]->(:Constellation)
 // -[:ANCHORED_AT|HAS_MEMBER]->(:Entity)로 옮길 수 있게, 브라우저 저장도 같은 모양으로 둔다.
 // 별자리는 이름 지을 때의 구성원을 고정해 저장한다. 글이 바뀌어도 모양이 유지된다.
 import { readStored, store, STORAGE_KEYS } from '../storage';
+import { currentUser, newId } from './user';
 
-// 로그인을 붙이기 전까지는 사용자 한 명으로 고정한다
-export const LOCAL_OWNER = 'local';
+export { newId };
 export const LOCAL_JOURNAL = '2026';
 
 export interface ConstellationRecord {
@@ -21,12 +21,6 @@ interface StoredV2 {
   owner: string;
   journal: string;
   constellations: ConstellationRecord[];
-}
-
-export function newId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function isRecord(value: unknown): value is ConstellationRecord {
@@ -63,14 +57,16 @@ export function readConstellations(): ReadResult {
   if (!('version' in parsed)) return { records: fromV1(parsed as Record<string, unknown>), migrated: true, writable: true };
   const v2 = parsed as Partial<StoredV2>;
   if (v2.version === 2 && Array.isArray(v2.constellations)) {
-    return { records: v2.constellations.filter(isRecord).map((r) => ({ ...r, kind: 'constellation' })), migrated: false, writable: true };
+    const records = v2.constellations.filter(isRecord).map((r) => ({ ...r, kind: 'constellation' as const }));
+    // 주인이 임시 사용자와 다르면(이전의 고정값 'local' 등) 지금 임시 사용자로 옮겨 저장한다
+    return { records, migrated: v2.owner !== currentUser().id, writable: true };
   }
   console.warn(`별자리 저장값 형식(version ${String(v2.version)})을 읽을 수 없어 건드리지 않는다.`);
   return { records: [], migrated: false, writable: false };
 }
 
 export function writeConstellations(records: readonly ConstellationRecord[]) {
-  const data: StoredV2 = { version: 2, owner: LOCAL_OWNER, journal: LOCAL_JOURNAL, constellations: [...records] };
+  const data: StoredV2 = { version: 2, owner: currentUser().id, journal: LOCAL_JOURNAL, constellations: [...records] };
   store(STORAGE_KEYS.constellations, JSON.stringify(data));
 }
 
