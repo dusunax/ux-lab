@@ -234,6 +234,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 /* 오른쪽: 접안렌즈 너머 하늘 */
 .sky-wrap {
   position: relative;
+  container: sky / inline-size;
   overflow: hidden;
   /* 별을 누르거나 끌 때 배경의 2026 글자·달 이름이 같이 선택되지 않게 한다 */
   -webkit-user-select: none;
@@ -720,6 +721,13 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 @keyframes drift { to { transform: rotate(360deg); } }
 @keyframes lamp { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 밤하늘이 좁으면 범례가 통계와 겹치므로 통계 아래로 내린다 */
+@media (min-width: 821px) {
+  @container sky (max-width: 920px) {
+    .sky-wrap .legend { top: 5.25rem; left: 1rem; right: 1.5rem; justify-content: flex-start; }
+  }
+}
 
 @media (max-width: 820px) {
   /* 기본은 밤하늘 전체 화면. 일지는 아래 서랍으로 접혀 손잡이만 보인다 */
