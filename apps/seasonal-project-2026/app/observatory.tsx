@@ -220,6 +220,8 @@ export default function Observatory() {
               <ul id="clist-items" className="clist-items"></ul>
               <p id="clist-empty" className="clist-empty">아직 이름 지은 별자리가 없어요.<br />별을 골라 상세 패널에서 이름을 지을 수 있어요.</p>
             </section>
+            {/* 지운 별자리 알림. 스크린 리더가 읽도록 자리는 늘 두고, 내용은 lib/ui/cleanupNotice.ts가 채운다 */}
+            <div id="cleanup-notice" role="status"></div>
             <p id="empty" className="empty"><span className="empty-text">맑은 밤이에요.<br />첫 문장을 쓰면 별이 뜰 것 같아요.</span></p>
 
             {/* 누르면 그 종류의 별만 남기는 필터. 다시 누르면 풀린다 */}

@@ -82,3 +82,10 @@ export function fillMembers(records: ConstellationRecord[], membersOf: (anchor: 
   });
   return changed;
 }
+
+// 가운데 별이 하늘에 없는 별자리를 지우고, 지운 별자리를 돌려준다
+export function removeAbsent(records: ConstellationRecord[], present: ReadonlySet<string>): ConstellationRecord[] {
+  const removed = records.filter((r) => !present.has(r.anchor));
+  if (removed.length) records.splice(0, records.length, ...records.filter((r) => present.has(r.anchor)));
+  return removed;
+}

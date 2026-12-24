@@ -1,5 +1,5 @@
 // 별자리 목록: 이름 지은 별자리를 모아 보여 준다. 누르면 그 별자리를 고르고, 지우기로 별자리를 지운다.
-// 가운데 별이 지금 글에 없으면 흐리게 두고 고를 수 없게 한다(그 말을 다시 쓰면 돌아온다).
+// 가운데 별이 지금 글에 없으면 흐리게 두고 고를 수 없게 한다. 그 말을 다시 쓰면 돌아오고, 다음에 열 때도 없으면 지운다.
 import type { Graph } from '../analysis/types';
 import { $, create } from '../dom';
 import type { ConstellationRecord } from '../model/constellations';
@@ -41,7 +41,7 @@ export function initConstellationList({ getGraph, onPick, onRemove }: ListOption
       const count = members.length && lit < members.length ? `별 ${lit}/${members.length}개` : `별 ${members.length || 1}개`;
       const pickButton = create('button', { className: 'clist-pick' }, [
         create('strong', { text: name }),
-        create('span', { className: 'clist-meta', text: here ? `${anchor} · ${catalogId(anchor)} · ${count}` : `${anchor} · 지금 하늘에 없음` }),
+        create('span', { className: 'clist-meta', text: here ? `${anchor} · ${catalogId(anchor)} · ${count}` : `${anchor} · 다음에 열 때도 없으면 지워요` }),
       ]);
       pickButton.type = 'button';
       pickButton.disabled = !here;

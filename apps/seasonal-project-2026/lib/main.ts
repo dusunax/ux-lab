@@ -4,12 +4,13 @@ import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
 import { connectLlmEngine } from './analysis/engines/llm';
 import { rulesEngine } from './analysis/engines/rules';
-import type { Graph } from './analysis/types';
+import type { AnalyzeStatus, Graph } from './analysis/types';
 import { $ } from './dom';
 import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
 import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
+import { showCleanupNotice } from './ui/cleanupNotice';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { type ConstellationRecord, readConstellations } from './model/constellations';
 import { clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
@@ -76,6 +77,8 @@ export function startApp() {
   let applyingRemote = false; // 저장소 값을 화면에 옮기는 중에는 못 올린 변경으로 세지 않는다
   let lastText: string | null = null;
   let lastRecords: string | null = null;
+  let settledText: string | null = null; // 이 글에 가운데 별이 없는 별자리를 지운다. 한 번 지웠거나 지우면 안 되면 null
+  let lastStatus: AnalyzeStatus | null = null;
   let leaving = false; // 로그아웃해 브라우저 값을 지운 뒤에는 다시 저장하지 않는다
   if (alreadyStarted()) return;
 
@@ -124,9 +127,25 @@ export function startApp() {
       cnames.graphChanged();
       renderStats(graph, status);
       clist.refresh();
+      lastStatus = status;
+      cleanUpConstellations();
     },
   });
   const renderStats = createStats({ onPick: pick, hasDeep: () => analyzer.hasDeep });
+
+  // 가운데 별이 사라진 별자리는 쓰는 동안 흐리게만 두고, 다음에 열 때 한 번 지운다.
+  // 여는 사이 글을 고쳤으면 건너뛴다. AI 엔진만 찾는 별도 있으므로, 그 엔진이 있으면 모든 문장을 다듬은 뒤에 본다
+  function cleanUpConstellations() {
+    if (settledText === null || !lastStatus) return;
+    if (input.value !== settledText) {
+      settledText = null;
+      return;
+    }
+    if (analyzer.hasDeep && lastStatus.refined < lastStatus.total) return;
+    settledText = null;
+    const removed = cnames.removeAbsent(new Set(latest.nodes.map((n) => n.id)));
+    if (removed.length) showCleanupNotice(removed);
+  }
 
   function renderCount() {
     const count = input.value.length; // maxLength와 같은 기준(UTF-16)으로 센다
@@ -371,11 +390,14 @@ export function startApp() {
     if (JSON.stringify(stored) !== JSON.stringify(localValues())) applyValues(stored);
   }
 
-  async function connectAccount() {
+  // 별자리를 정리해도 되는 글을 돌려준다. 어느 글을 쓸지 정하지 못했으면 null
+  async function connectAccount(): Promise<string | null> {
+    const opened = input.value;
     const base = hasUnsynced() ? null : structuredClone(localValues());
     const stored = await fetchRemote();
-    if (!stored) return;
-    if (!stored.account) return account.show('signed-out');
+    if (stored && !stored.account) account.show('signed-out');
+    // 계정과 맞추던 브라우저에서 지우면 못 올린 변경으로 남아, 다시 로그인할 때 계정의 새 글을 덮을 수 있다
+    if (!stored?.account) return readStored(STORAGE_KEYS.account) === null ? opened : null;
     accountId = stored.account;
     account.show('signed-in', stored.username);
     adoptStored();
@@ -389,7 +411,10 @@ export function startApp() {
     });
     if (action === 'ask') {
       const keep = await account.askKeep();
-      if (!keep) return account.notify(ACCOUNT_MESSAGES.undecided);
+      if (!keep) {
+        account.notify(ACCOUNT_MESSAGES.undecided);
+        return null;
+      }
       action = keep === 'account' ? 'pull' : 'push';
       if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
     }
@@ -405,8 +430,9 @@ export function startApp() {
       remote.saveJournal(input.value);
       remote.saveConstellations(records);
     }
+    return action === 'pull' ? input.value : opened;
   }
-  void connectAccount();
+  const connected = connectAccount();
 
   // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로, 계정을 삭제하면 removeAccount가 /?deleted로 보낸다
   const query = new URLSearchParams(window.location.search);
@@ -416,7 +442,11 @@ export function startApp() {
   }
 
   // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
-  connectLlmEngine().then((engine) => {
+  const engineReady = connectLlmEngine().then((engine) => {
     if (engine) analyzer.setDeep(engine);
+  });
+  void Promise.all([connected, engineReady]).then(([text]) => {
+    settledText = text;
+    cleanUpConstellations();
   });
 }

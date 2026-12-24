@@ -7,6 +7,7 @@ import {
   fillMembers,
   newId,
   readConstellations,
+  removeAbsent,
   writeConstellations,
 } from '../model/constellations';
 
@@ -121,6 +122,12 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
       records.splice(0, records.length, ...next.map((r) => ({ ...r, kind: 'constellation' as const })));
       save();
       render();
+    },
+    // 가운데 별이 하늘에 없는 별자리를 지우고, 지운 이름을 돌려준다
+    removeAbsent(present: ReadonlySet<string>): string[] {
+      const removed = removeAbsent(records, present);
+      if (removed.length) save();
+      return removed.map((r) => r.name);
     },
     remove(id: string) {
       const record = records.find((r) => r.id === id);
