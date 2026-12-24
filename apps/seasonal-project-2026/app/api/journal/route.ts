@@ -2,18 +2,20 @@
 import { NextResponse } from 'next/server';
 import { accountsEnabled, authorizeWrite, sessionUserId } from '../../../lib/server/auth';
 import { loadJournal, saveJournal } from '../../../lib/server/journalStore';
+import { ensureUsername } from '../../../lib/server/userStore';
 import { validText } from '../../../lib/server/validate';
 
 export const dynamic = 'force-dynamic';
 
-// GET /api/journal → { enabled: false } | { enabled: true, account: null } | { enabled: true, account, journal, constellations }
+// GET /api/journal → { enabled: false } | { enabled: true, account: null } | { enabled: true, account, username, journal, constellations }
 // 사용자는 세션 쿠키로만 정한다
 export async function GET() {
   if (!accountsEnabled()) return NextResponse.json({ enabled: false });
   const account = await sessionUserId();
   if (!account) return NextResponse.json({ enabled: true, account: null });
   try {
-    return NextResponse.json({ enabled: true, account, ...(await loadJournal(account)) });
+    const [username, stored] = await Promise.all([ensureUsername(account), loadJournal(account)]);
+    return NextResponse.json({ enabled: true, account, username, ...stored });
   } catch (error) {
     console.error('Neo4j에서 일지를 불러오지 못했다.', error);
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });

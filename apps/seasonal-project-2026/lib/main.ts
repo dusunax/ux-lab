@@ -12,7 +12,7 @@ import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { type ConstellationRecord, readConstellations } from './model/constellations';
-import { clearUnsynced, createRemoteSync, fetchRemote, hasUnsynced, markUnsynced } from './model/remoteStore';
+import { clearUnsynced, createRemoteSync, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
 import { decideSync, type Snapshot } from './model/syncDecision';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
@@ -35,6 +35,7 @@ const ACCOUNT_MESSAGES = {
   expired: '로그인이 풀렸다. 글은 이 브라우저에 남아 있다.',
   undecided: '어느 글을 남길지 고르지 않아 계정에 저장하지 않는다. 새로고침하면 다시 묻는다.',
   saveFailed: '원격 저장소에 저장하지 못해 로그아웃하지 않았다. 잠시 뒤 다시 눌러 달라.',
+  renameFailed: '이름을 저장하지 못했다. 잠시 뒤 다시 눌러 달라.',
   signOutFailed: '로그아웃하지 못했다. 잠시 뒤 다시 눌러 달라.',
   keptUnsaved: '로그아웃했다. 그사이 바뀐 글은 이 브라우저에 남겨 두었다. 다시 로그인하면 계정에 올라간다.',
 };
@@ -220,6 +221,13 @@ export function startApp() {
   refresh();
   primed = true;
 
+  let accountId: string | null = null; // 이 화면이 알고 있는 계정
+  // 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었다
+  const expire = () => {
+    remote = null;
+    account.show('signed-out');
+    account.notify(ACCOUNT_MESSAGES.expired);
+  };
   const account = initAccount({
     async onSignIn() {
       commitInput();
@@ -239,6 +247,16 @@ export function startApp() {
         layout.inert = false;
       }
       if (notice) account.notify(notice);
+    },
+    async onRename(username) {
+      const result = accountId ? await saveUsername(accountId, username) : 'signed-out';
+      if (result === 'signed-out') {
+        remote?.stop();
+        expire();
+        return null;
+      }
+      if (!result) account.notify(ACCOUNT_MESSAGES.renameFailed);
+      return result?.username ?? null;
     },
   });
 
@@ -313,7 +331,8 @@ export function startApp() {
     const stored = await fetchRemote();
     if (!stored) return;
     if (!stored.account) return account.show('signed-out');
-    account.show('signed-in');
+    accountId = stored.account;
+    account.show('signed-in', stored.username);
     adoptStored();
     const last = readStored(STORAGE_KEYS.account);
     let action = decideSync({
@@ -334,11 +353,7 @@ export function startApp() {
     if (action === 'push') markUnsynced();
     else clearUnsynced();
     store(STORAGE_KEYS.account, stored.account);
-    remote = createRemoteSync(stored.account, () => {
-      remote = null;
-      account.show('signed-out');
-      account.notify(ACCOUNT_MESSAGES.expired);
-    });
+    remote = createRemoteSync(stored.account, expire);
     if (action === 'push') {
       remote.saveJournal(input.value);
       remote.saveConstellations(records);

@@ -159,6 +159,7 @@ Neo4j Browser는 http://localhost:7474 에서 열린다. 포트는 `127.0.0.1`�
 ### 동작
 
 - 로그인은 선택이다. Google에는 `openid` 범위만 요청하고, 저장소에는 Google 고유 번호로 만든 id(`google-<번호>`)만 넣는다. 이름과 이메일은 받지 않는다.
+- 처음 로그인하면 `별지기 4821`처럼 유저네임을 만들어 저장한다. 계정 팝업에서 20자까지 바꿀 수 있고, 자기 화면에만 보이므로 다른 사람과 겹쳐도 된다.
 - 세션은 암호화된 쿠키에만 두고 30일 뒤 끝난다. 서버는 저장값의 주인을 이 쿠키로만 정한다. 화면이 알고 있던 계정과 쿠키의 계정이 다르면 저장을 거절한다.
 - 로그인한 뒤 열면 `GET /api/journal`로 계정의 일지를 불러와 무엇을 남길지 정한다(`lib/model/syncDecision.ts`).
 
@@ -268,6 +269,7 @@ seasonal-project-2026/
 │       │   └── llm.ts          # 서버 전용 LLM 호출(키·모델·프롬프트)
 │       ├── auth/[...nextauth]/route.ts # Google 로그인(next-auth)
 │       ├── journal/route.ts    # 일지 불러오기·저장(Neo4j)
+│       ├── username/route.ts   # 유저네임 바꾸기(Neo4j)
 │       └── constellations/route.ts # 별자리 저장(Neo4j)
 ├── lib/
 │   ├── main.ts                 # 화면 동작을 잇는 시작점: 입력, 저장, 확인 팝업
@@ -282,6 +284,7 @@ seasonal-project-2026/
 │   │       └── llm.ts          # LLM 엔진(클라이언트). /api/analyze에 문장만 보낸다
 │   ├── model/
 │   │   ├── user.ts             # 임시 사용자 id
+│   │   ├── username.ts         # 유저네임 규칙
 │   │   ├── constellations.ts   # 별자리 저장 모델(구성원 고정), 이전 형식 변환
 │   │   ├── remoteStore.ts      # Neo4j 저장소와 브라우저 동기화
 │   │   └── syncDecision.ts     # 로그인 뒤 어느 글을 남길지 정하는 규칙
@@ -289,6 +292,7 @@ seasonal-project-2026/
 │   │   ├── auth.ts             # 로그인 설정, 세션에서 사용자 id 꺼내기
 │   │   ├── neo4j.ts            # 드라이버, 유일 제약, 읽기·쓰기 트랜잭션
 │   │   ├── journalStore.ts     # 일지 그래프 저장·조회
+│   │   ├── userStore.ts        # 유저네임 만들기·저장
 │   │   └── validate.ts         # API 입력 검사
 │   ├── audio/
 │   │   └── ambient.ts          # 배경음과 별 소리(Web Audio 합성)

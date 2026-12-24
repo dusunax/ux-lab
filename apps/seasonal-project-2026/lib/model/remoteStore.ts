@@ -8,6 +8,7 @@ const SAVE_TIMEOUT_MS = 20000;
 
 export interface RemoteState {
   account: string | null; // 로그인하지 않았으면 null
+  username: string;
   journal: { text: string; updatedAt: string } | null;
   constellations: ConstellationRecord[];
 }
@@ -21,9 +22,26 @@ export async function fetchRemote(): Promise<RemoteState | null> {
     if (!data.enabled) return null;
     return {
       account: data.account ?? null,
+      username: data.username ?? '',
       journal: data.journal ?? null,
       constellations: Array.isArray(data.constellations) ? data.constellations : [],
     };
+  } catch {
+    return null;
+  }
+}
+
+// 저장된 이름을 돌려준다. 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었으면 'signed-out', 저장하지 못했으면 null
+export async function saveUsername(account: string, username: string): Promise<{ username: string } | 'signed-out' | null> {
+  try {
+    const response = await fetch('/api/username', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account, username }),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if (response.status === 401 || response.status === 409) return 'signed-out';
+    return response.ok ? await response.json() : null;
   } catch {
     return null;
   }

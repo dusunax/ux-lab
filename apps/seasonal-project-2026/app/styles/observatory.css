@@ -296,7 +296,20 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 /* 로그인 전에는 버튼 하나면 충분해, 제목은 스크린 리더에만 남긴다 */
 .account:has(#signed-out:not([hidden])) { width: 240px; padding: 1rem; }
 .account:has(#signed-out:not([hidden])) header { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* 이름을 고치는 동안은 입력칸이 좁지 않게 얼굴 자리를 비운다 */
 .account-who { flex: 1; min-width: 0; }
+.account-name { display: flex; align-items: center; gap: 0.3rem; }
+.account-name h2 { min-width: 0; overflow-wrap: anywhere; }
+.account:has(#username-form:not([hidden])) header .account-face { display: none; }
+#username-edit { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--ink-soft); }
+#username-edit:hover { color: var(--accent); }
+#username-edit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.username-form { display: flex; gap: 0.4rem; }
+.username-form input { flex: 1; min-width: 0; height: 36px; padding: 0 0.6rem; border: 1px solid rgba(201, 168, 106, 0.45); border-radius: 8px; background: rgba(3, 4, 8, 0.6); color: var(--ink); font: 16px var(--font-ui); /* 16px보다 작으면 iOS가 화면을 확대한다 */ }
+.username-form input:focus { outline: none; border-color: var(--accent); }
+.username-form button { flex: none; height: 36px; padding: 0 0.7rem; font-size: 0.78rem; }
+.username-form .ghost { border-color: rgba(228, 217, 200, 0.4); color: var(--ink); }
+.account :is(h2, form, #username-edit)[hidden] { display: none; }
 /* 로그인된 상태의 얼굴 자리. 사진은 받지 않아 아이콘으로 둔다 */
 .account-face { display: none; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .account:has(#signed-in:not([hidden])) .account-face { display: grid; }

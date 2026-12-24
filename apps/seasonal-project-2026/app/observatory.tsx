@@ -157,7 +157,17 @@ export default function Observatory() {
                   <Telescope />
                 </span>
                 <div className="account-who">
-                  <h2 id="account-title"></h2>
+                  <div className="account-name">
+                    <h2 id="account-title"></h2>
+                    <button id="username-edit" type="button" aria-label="이름 바꾸기" hidden>
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3a1.4 1.4 0 0 1 2 2L5.7 12.3zM9.6 4.2l2 2" /></svg>
+                    </button>
+                  </div>
+                  <form id="username-form" className="username-form" hidden>
+                    <input id="username-input" type="text" aria-label="이름" autoComplete="off" spellCheck={false} />
+                    <button id="username-save" type="submit">저장</button>
+                    <button id="username-cancel" type="button" className="ghost">취소</button>
+                  </form>
                 </div>
               </header>
               <p id="account-message" className="account-message" role="status"></p>
