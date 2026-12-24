@@ -339,6 +339,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 }
 .account .google-btn:hover { background: #f2f2f2; }
 .account button:disabled { opacity: 0.55; cursor: default; }
+.account-privacy { display: block; width: fit-content; margin: 0.5rem auto -0.5rem; padding: 0.35rem 0.5rem; font-size: 0.75rem; color: rgba(236, 228, 210, 0.7); text-underline-offset: 3px; }
+.account-privacy:hover { color: var(--accent); }
 
 /* 별자리 목록: 밤하늘 버튼 줄 바로 위에 열린다 */
 .clist {

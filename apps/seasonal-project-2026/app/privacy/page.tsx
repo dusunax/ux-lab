@@ -1,0 +1,63 @@
+// 개인정보처리방침. Google 로그인을 공개하려면 이 주소가 필요하다.
+// 저장하는 값이나 글을 보내는 곳이 바뀌면(예: LLM 엔진을 켤 때) 이 글과 시행일도 함께 고친다.
+import type { Metadata } from 'next';
+import '../styles/privacy.css';
+
+export const metadata: Metadata = {
+  title: '개인정보처리방침 | 밤하늘 이어보기',
+  description: '밤하늘 이어보기가 저장하는 정보와 지우는 방법이에요.',
+};
+
+const ISSUES_URL = 'https://github.com/dusunax/ux-lab/issues';
+
+export default function PrivacyPage() {
+  return (
+    <main className="privacy">
+      <article>
+        {/* 밤하늘은 문서를 새로 열 때 시작하므로 next/link 대신 일반 링크를 쓴다 */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/">밤하늘로 돌아가기</a>
+        <h1>개인정보처리방침</h1>
+        <p className="privacy-date">2026년 12월 24일부터 적용돼요.</p>
+
+        <h2>로그인하지 않았을 때</h2>
+        <p>글과 별자리는 지금 쓰는 브라우저에만 저장돼요.</p>
+
+        <h2>로그인했을 때 저장하는 정보</h2>
+        <p>다른 기기에서도 글을 이어 쓸 수 있게 아래 정보를 저장해요.</p>
+        <ul>
+          <li>Google 계정을 구분하는 고유 번호</li>
+          <li>유저네임</li>
+          <li>쓴 글과 글에서 뽑은 낱말, 낱말 사이의 관계</li>
+          <li>이름 지은 별자리</li>
+        </ul>
+        <p>Google 계정의 이메일, 이름, 사진은 받지 않아요. 로그인 상태는 쿠키에 최대 30일 동안 남아요.</p>
+        <p>운영자는 저장소를 관리하면서 저장된 글을 볼 수 있어요. 민감한 내용은 적지 않는 것이 좋아요.</p>
+
+        <h2>이용하는 외부 서비스</h2>
+        <ul>
+          <li>Google: 로그인, 글꼴</li>
+          <li>Neo4j AuraDB: 로그인한 사용자의 정보 저장</li>
+          <li>Vercel: 앱 운영, 방문 통계</li>
+        </ul>
+        <p>접속할 때 IP 주소와 브라우저 정보가 Google과 Vercel에 전달될 수 있어요. 글은 광고에 쓰거나 AI 서비스에 보내지 않아요.</p>
+
+        <h2>보관과 삭제</h2>
+        <p>로그인해서 저장한 정보는 직접 지우거나 삭제를 요청할 때까지 보관해요.</p>
+        <ul>
+          <li>글: 일지의 &lsquo;모두 지우기&rsquo;로 지워요.</li>
+          <li>별자리: 별자리 목록에서 하나씩 지워요.</li>
+          <li>
+            계정 정보 전체: 유저네임을 다른 사람과 겹치지 않게 바꾼 뒤, 아래 문의처에 그 이름을 적어 삭제를 요청해 주세요. 확인한 뒤 저장된 정보를
+            모두 지워요.
+          </li>
+        </ul>
+
+        <h2>문의</h2>
+        <p>
+          <a href={ISSUES_URL}>GitHub Issues</a>에 남겨 주세요. 누구나 볼 수 있는 곳이니 글 내용이나 연락처는 적지 마세요.
+        </p>
+      </article>
+    </main>
+  );
+}
