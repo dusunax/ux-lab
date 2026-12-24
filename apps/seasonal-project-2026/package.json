@@ -5,12 +5,14 @@
   "scripts": {
     "dev": "next dev -p 3226",
     "build": "next build",
-    "start": "next start -p 3226"
+    "start": "next start -p 3226",
+    "test": "vitest run"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
     "neo4j-driver": "^5.28.3",
     "next": "15.5.9",
+    "next-auth": "4.24.15",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
@@ -18,6 +20,7 @@
     "@types/node": "20.19.27",
     "@types/react": "19.2.8",
     "@types/react-dom": "19.2.3",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^3.2.3"
   }
 }

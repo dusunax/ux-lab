@@ -196,7 +196,7 @@ textarea:focus-visible { box-shadow: inset 2px 0 0 rgba(240, 214, 143, 0.5); }
 .confirm::backdrop { background: rgba(3, 4, 10, 0.65); backdrop-filter: blur(2px); }
 .confirm h2 { margin: 0 0 0.6rem; font: 1.3rem/1.3 var(--font-title); font-weight: 400; color: var(--accent); }
 .confirm p { margin: 0 0 1.25rem; font: 0.86rem/1.6 var(--font-ui); color: rgba(236, 228, 210, 0.8); }
-.confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 /* 되돌릴 수 없는 동작: 일지의 모두 지우기와 확인 팝업 버튼 */
 button.danger {
   display: inline-flex;
@@ -228,6 +228,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 /* 오른쪽: 접안렌즈 너머 하늘 */
 .sky-wrap {
   position: relative;
+  container: sky / inline-size;
   overflow: hidden;
   /* 별을 누르거나 끌 때 배경의 2026 글자·달 이름이 같이 선택되지 않게 한다 */
   -webkit-user-select: none;
@@ -266,6 +267,78 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .sky-btn[hidden] { display: none; }
 .sky-btn circle { fill: currentColor; stroke: none; }
 #clist-btn[aria-expanded='true'] { color: var(--accent); border-color: rgba(240, 214, 143, 0.5); }
+
+/* 로그인: 오른쪽 위 버튼을 누르면 그 아래에 팝업이 열린다 */
+.account-btn { position: absolute; top: 1rem; right: 1.5rem; z-index: 2; color: #8f887e; /* 반투명이면 선이 겹친 곳만 밝아진다 */ }
+/* 보이는 크기는 다른 밤하늘 버튼과 같게 두고, 누르는 자리만 44px로 넓힌다 */
+.account-btn::before { content: ''; position: absolute; inset: -5px; }
+.account-btn svg { width: 20px; height: 20px; stroke-width: 1.9; }
+.account-btn circle { fill: none; stroke: currentColor; }
+/* 로그인하면 버튼 전체를 켜진 색으로 채운다. 알림처럼 보이는 점은 쓰지 않는다 */
+.account-btn[data-state='signed-in'], .account-btn[data-state='signed-in']:hover { border-color: var(--accent); background: var(--accent); color: #1b1a18; }
+/* 범례는 버튼 왼쪽으로 비켜 선다 */
+.sky-wrap:has(.account-btn:not([hidden])) .legend { margin-right: 3.25rem; }
+
+.account {
+  position: fixed;
+  inset: calc(1rem + 44px) 1.5rem auto auto;
+  width: min(300px, calc(100vw - 2rem));
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid rgba(240, 214, 143, 0.35);
+  border-radius: 14px;
+  background: #12141d;
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.account header { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.75rem; }
+.account h2 { margin: 0; font: 400 1.2rem/1.3 var(--font-title); color: var(--accent); }
+/* 로그인 전에는 버튼 하나면 충분해, 제목은 스크린 리더에만 남긴다 */
+.account:has(#signed-out:not([hidden])) { width: 240px; padding: 1rem; }
+.account:has(#signed-out:not([hidden])) header { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* 이름을 고치는 동안은 입력칸이 좁지 않게 얼굴 자리를 비운다 */
+.account-who { flex: 1; min-width: 0; }
+.account-name { display: flex; align-items: center; gap: 0.3rem; }
+.account-name h2 { min-width: 0; overflow-wrap: anywhere; }
+.account:has(#username-form:not([hidden])) header .account-face { display: none; }
+#username-edit { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--ink-soft); }
+#username-edit:hover { color: var(--accent); }
+#username-edit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.username-form { display: flex; gap: 0.4rem; }
+.username-form input { flex: 1; min-width: 0; height: 36px; padding: 0 0.6rem; border: 1px solid rgba(201, 168, 106, 0.45); border-radius: 8px; background: rgba(3, 4, 8, 0.6); color: var(--ink); font: 16px var(--font-ui); /* 16px보다 작으면 iOS가 화면을 확대한다 */ }
+.username-form input:focus { outline: none; border-color: var(--accent); }
+.username-form button { flex: none; height: 36px; padding: 0 0.7rem; font-size: 0.78rem; }
+.username-form .ghost { border-color: rgba(228, 217, 200, 0.4); color: var(--ink); }
+.account .username-error { margin: 0.5rem 0 0; font-size: 0.78rem; color: var(--accent); }
+.account .username-error:empty { display: none; }
+.account :is(h2, form, #username-edit)[hidden] { display: none; }
+/* 로그인된 상태의 얼굴 자리. 사진은 받지 않아 아이콘으로 둔다 */
+.account-face { display: none; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.account:has(#signed-in:not([hidden])) .account-face { display: grid; }
+.account-face svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.account p { margin: 0 0 1rem; font-size: 0.84rem; line-height: 1.6; color: rgba(236, 228, 210, 0.8); }
+.account .account-message { color: var(--accent); }
+.account .account-message:empty { display: none; }
+/* 저장하지 못했거나 글을 고르지 않았을 때는 계정에 남는다는 설명이 맞지 않는다 */
+.account-message:not(:empty) ~ #signed-in .account-note { display: none; }
+.account #sign-out { width: 100%; height: 40px; border-color: rgba(228, 217, 200, 0.4); color: var(--ink); }
+/* 색과 로고 여백은 Google 로그인 버튼 지침(밝은 테마)을 따른다 */
+.account .google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #747775;
+  border-radius: 20px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 14px/20px Roboto, var(--font-ui);
+}
+.account .google-btn:hover { background: #f2f2f2; }
+.account button:disabled { opacity: 0.55; cursor: default; }
 
 /* 별자리 목록: 밤하늘 버튼 줄 바로 위에 열린다 */
 .clist {
@@ -715,6 +788,13 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 @keyframes lamp { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
+/* 밤하늘이 좁으면 범례가 통계와 겹치므로 통계 아래로 내린다 */
+@media (min-width: 821px) {
+  @container sky (max-width: 920px) {
+    .sky-wrap .legend { top: 5.25rem; left: 1rem; right: 1.5rem; justify-content: flex-start; margin-right: 0 !important; }
+  }
+}
+
 @media (max-width: 820px) {
   /* 기본은 밤하늘 전체 화면. 일지는 아래 서랍으로 접혀 손잡이만 보인다 */
   body { overflow: hidden; }
@@ -772,6 +852,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   textarea { min-height: 10rem; }
   h1 { font-size: 2.1rem; }
   .legend { left: 1rem; right: 1rem; justify-content: flex-start; top: 1rem; }
+  .account-btn { right: 1rem; }
+  .account { right: 1rem; }
   .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: none; }
   .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); transition: bottom 0.25s ease; }
   /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */

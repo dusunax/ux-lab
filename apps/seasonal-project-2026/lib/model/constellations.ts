@@ -1,5 +1,5 @@
-// 별자리 저장 모델. 주인은 임시 사용자 id(lib/model/user.ts)다. 나중에 Neo4j의 (:User)-[:OWNS]->(:Journal)-[:HAS_CONSTELLATION]->(:Constellation)
-// -[:ANCHORED_AT|HAS_MEMBER]->(:Entity)로 옮길 수 있게, 브라우저 저장도 같은 모양으로 둔다.
+// 별자리 저장 모델. 브라우저에서는 임시 id(lib/model/user.ts)를 주인으로 적는다. Neo4j의 (:User)-[:OWNS]->(:Journal)-[:HAS_CONSTELLATION]->(:Constellation)
+// -[:ANCHORED_AT|HAS_MEMBER]->(:Entity)와 맞춰, 브라우저 저장도 같은 모양으로 둔다.
 // 별자리는 이름 지을 때의 구성원을 고정해 저장한다. 글이 바뀌어도 모양이 유지된다.
 import { readStored, store, STORAGE_KEYS } from '../storage';
 import { currentUser, newId } from './user';

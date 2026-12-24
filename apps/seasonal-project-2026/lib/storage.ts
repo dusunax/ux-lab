@@ -1,4 +1,4 @@
-// 브라우저 localStorage에 저장한다. 서버에 Neo4j가 설정돼 있을 때만 일지와 별자리를 그쪽에도 쓴다(lib/model/remoteStore.ts).
+// 브라우저 localStorage에 저장한다. 로그인했을 때만 일지와 별자리를 원격 저장소에도 쓴다(lib/model/remoteStore.ts).
 // 사생활 보호 모드 등에서 저장소가 막혀도 앱은 계속 돈다.
 
 export const STORAGE_KEYS = {
@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   constellations: 'year-constellation-2026:constellations',
   user: 'year-constellation-2026:user',
   unsynced: 'year-constellation-2026:unsynced',
+  account: 'year-constellation-2026:account', // 이 브라우저의 글을 마지막으로 동기화한 계정 id
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
@@ -18,6 +19,14 @@ export function readStored(key: StorageKey): string | null {
   } catch (error) {
     console.error(`저장값 불러오기 실패(${key}):`, error);
     return null;
+  }
+}
+
+export function removeStored(key: StorageKey) {
+  try {
+    localStorage.removeItem(key);
+  } catch (error) {
+    console.error(`저장값 지우기 실패(${key}):`, error);
   }
 }
 

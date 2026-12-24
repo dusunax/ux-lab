@@ -1,5 +1,5 @@
 // 일지 그래프 저장소(서버 전용). 모델:
-//   (:User {id})-[:OWNS]->(:Journal {id, year, text, updatedAt})
+//   (:User {id, username})-[:OWNS]->(:Journal {id, year, text, updatedAt})
 //   (:Journal)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, journalId, label, type, catalogId, month})
 //   (:Journal)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
 //   (:Journal)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)

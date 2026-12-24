@@ -1,4 +1,5 @@
 // 화면 동작을 한데 잇는다. 마크업은 app/observatory.tsx가 그린다.
+import { signIn, signOut } from 'next-auth/react';
 import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
 import { connectLlmEngine } from './analysis/engines/llm';
@@ -7,11 +8,12 @@ import type { Graph } from './analysis/types';
 import { $ } from './dom';
 import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
-import { readStored, store, STORAGE_KEYS } from './storage';
+import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
+import { initAccount } from './ui/account';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
-import { createRemoteSync, fetchRemote, hasUnsynced, markUnsynced } from './model/remoteStore';
-import type { ConstellationRecord } from './model/constellations';
-import { currentUser } from './model/user';
+import { type ConstellationRecord, readConstellations } from './model/constellations';
+import { clearUnsynced, createRemoteSync, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
+import { decideSync, type Snapshot } from './model/syncDecision';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
 import { createDetail } from './ui/detail';
@@ -22,10 +24,21 @@ import { initTargetLabel } from './ui/targetLabel';
 
 const MAX_CHARS = 10000; // textarea의 maxLength와 같다
 const DEBOUNCE_MS = 260;
+const SIGN_OUT_TIMEOUT_MS = 10000;
 
 const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
-  sample: { title: '예시로 바꿀까?', lines: ['지금 쓴 글이 예시 글로 바뀐다.', '지금 글은 되돌릴 수 없다.'], ok: '교체' },
-  clear: { title: '일지를 모두 지울까?', lines: ['쓴 글과 밤하늘의 별이 모두 사라진다.', '지운 글은 되돌릴 수 없다.'], ok: '모두 지우기' },
+  sample: { title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.', '지금 글은 되돌릴 수 없어요.'], ok: '교체' },
+  clear: { title: '일지를 모두 지울까요?', lines: ['쓴 글과 밤하늘의 별이 모두 사라져요.', '지운 글은 되돌릴 수 없어요.'], ok: '모두 지우기' },
+};
+
+const ACCOUNT_MESSAGES = {
+  signInFailed: '로그인하지 못했어요. 다시 눌러 주세요.',
+  expired: '로그인이 풀렸어요. 글은 이 브라우저에 남아 있어요.',
+  undecided: '어느 글을 남길지 고르지 않아 계정에 저장하지 않아요. 새로고침하면 다시 물어볼게요.',
+  saveFailed: '원격 저장소에 저장하지 못해 로그아웃하지 않았어요. 잠시 뒤 다시 눌러 주세요.',
+  renameFailed: '이름을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  signOutFailed: '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  keptUnsaved: '로그아웃했어요. 그사이 바뀐 글은 이 브라우저에 남겨 뒀어요. 다시 로그인하면 계정에 올라가요.',
 };
 
 // 핫 리로드는 모듈을 다시 실행해 모듈 변수가 초기화되므로, 시작 표시는 문서에 남긴다.
@@ -54,14 +67,13 @@ function initLegend(sky: SVGSVGElement) {
 }
 
 export function startApp() {
-  const user = currentUser(); // 임시 사용자 id를 처음 방문 때 만들어 둔다(로그인 전까지 모든 저장값의 주인)
-  // Neo4j 저장소. 서버에 설정이 있을 때만 시작할 때 붙는다
+  // 원격 저장소. 로그인했을 때만 시작할 때 붙는다
   let remote: ReturnType<typeof createRemoteSync> | null = null;
   let records: readonly ConstellationRecord[] = [];
-  let typed = false; // 저장소 값이 오기 전에 이미 쓰기 시작했는지
   let applyingRemote = false; // 저장소 값을 화면에 옮기는 중에는 못 올린 변경으로 세지 않는다
   let lastText: string | null = null;
   let lastRecords: string | null = null;
+  let leaving = false; // 로그아웃해 브라우저 값을 지운 뒤에는 다시 저장하지 않는다
   if (alreadyStarted()) return;
 
   const input = $<HTMLTextAreaElement>('#journal');
@@ -120,6 +132,7 @@ export function startApp() {
   }
 
   function refresh() {
+    if (leaving) return;
     renderCount();
     analyzer.update(input.value);
     store(STORAGE_KEYS.journal, input.value);
@@ -130,11 +143,17 @@ export function startApp() {
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   input.addEventListener('input', () => {
-    typed = true;
     renderCount();
     clearTimeout(timer);
-    timer = setTimeout(refresh, DEBOUNCE_MS);
+    timer = setTimeout(commitInput, DEBOUNCE_MS);
   });
+  // 기다리던 입력이 있으면 바로 반영한다
+  function commitInput() {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    refresh();
+  }
 
   // 글이 비어 있으면 묻지 않고 바로 한다
   const confirmThen = createConfirm();
@@ -184,9 +203,9 @@ export function startApp() {
     const target = event.target as Element;
     if (target.matches('.legend, .sky-tools')) pick(null);
   });
-  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
+  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen) return;
     if (drawer.isOpen) drawer.close();
     else if (clist.isOpen) clist.close();
     else pick(null);
@@ -203,27 +222,158 @@ export function startApp() {
   refresh();
   primed = true;
 
-  // Neo4j에 일지가 있으면 그것을 따르고(브라우저 값을 덮는다), 없으면 브라우저 값을 올린다.
-  // 아직 못 올린 변경이 있거나 값이 오기 전에 쓰기 시작했으면, 브라우저 값을 지키려고 그것을 올린다
-  fetchRemote(user.id).then((stored) => {
-    if (!stored) return;
-    const sync = createRemoteSync(user.id);
-    if (stored.journal && !typed && !hasUnsynced()) {
-      primed = false; // 불러온 별은 새로 뜬 별처럼 울리지 않는다
-      applyingRemote = true;
-      if (stored.journal.text !== input.value) {
-        input.value = stored.journal.text.slice(0, MAX_CHARS);
-        refresh();
+  let accountId: string | null = null; // 이 화면이 알고 있는 계정
+  // 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었다
+  const expire = () => {
+    remote = null;
+    account.show('signed-out');
+    account.notify(ACCOUNT_MESSAGES.expired);
+  };
+  const account = initAccount({
+    async onSignIn() {
+      commitInput();
+      try {
+        await signIn('google', { callbackUrl: '/' });
+      } catch {
+        account.notify(ACCOUNT_MESSAGES.signInFailed);
       }
-      cnames.replaceAll(stored.constellations);
-      applyingRemote = false;
-      primed = true;
-    } else if (input.value || records.length || hasUnsynced()) { // 모두 지운 것도 올린다
-      sync.saveJournal(input.value);
-      sync.saveConstellations(records);
-    }
-    remote = sync;
+    },
+    async onSignOut() {
+      const layout = $('.layout');
+      layout.inert = true; // 저장을 마치는 동안 글과 별자리를 바꾸지 못하게 한다
+      let notice: string | null = null;
+      try {
+        notice = await leave();
+      } finally {
+        layout.inert = false;
+      }
+      if (notice) account.notify(notice);
+    },
+    async onRename(username) {
+      const result = accountId ? await saveUsername(accountId, username) : 'signed-out';
+      if (result === 'signed-out') {
+        remote?.stop();
+        expire();
+        return null;
+      }
+      return result ?? { error: ACCOUNT_MESSAGES.renameFailed };
+    },
   });
+
+  // 저장을 마친 뒤에만 로그아웃하고, 로그아웃이 확인된 뒤에만 브라우저의 글을 지운다. 알릴 말이 있으면 돌려준다
+  async function leave(): Promise<string | null> {
+    commitInput();
+    const synced = Boolean(remote);
+    if (remote) {
+      if (hasUnsynced()) {
+        // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
+        remote.saveJournal(readStored(STORAGE_KEYS.journal) ?? '');
+        const stored = readConstellations();
+        remote.saveConstellations(stored.writable ? stored.records : records);
+      }
+      const saved = await remote.flush();
+      if (!remote) return null; // 저장하다가 로그인이 풀린 것을 알았다. 안내는 이미 떴다
+      if (!saved || hasUnsynced()) return ACCOUNT_MESSAGES.saveFailed;
+    }
+    // 응답이 없으면 화면을 잠근 채 기다리지 않는다. 늦게라도 로그아웃되면 다음 저장 때 알게 된다
+    const answered = await Promise.race([
+      signOut({ redirect: false }).then(() => true, () => true),
+      new Promise<boolean>((resolve) => { setTimeout(resolve, SIGN_OUT_TIMEOUT_MS, false); }),
+    ]);
+    if (!answered) return ACCOUNT_MESSAGES.signOutFailed;
+    const after = await fetchRemote();
+    if (!after || after.account) return ACCOUNT_MESSAGES.signOutFailed;
+    remote?.stop();
+    remote = null;
+    account.show('signed-out');
+    if (!synced) return null; // 계정에 저장하지 않던 글이라 브라우저에 남긴다
+    if (hasUnsynced()) return ACCOUNT_MESSAGES.keptUnsaved; // 로그아웃하는 동안 다른 탭에서 글을 바꿨다
+    leaving = true;
+    // 다른 탭은 계정 표시가 지워지는 것을 보고 새로고침하므로 맨 뒤에 지운다
+    [STORAGE_KEYS.journal, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.account].forEach(removeStored);
+    window.location.reload();
+    return null;
+  }
+
+  // 다른 탭에서 로그인하거나 로그아웃하면 새로고침해 같은 상태로 맞춘다
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEYS.account) return;
+    remote?.stop();
+    if (event.newValue === null) {
+      leaving = true;
+    } else if (timer !== undefined) {
+      // 쓰던 글은 새 계정의 것이 아니다. 앞 계정의 글로 되돌려 적어, 새로 열 때 어느 글을 남길지 묻게 한다
+      commitInput();
+      if (event.oldValue === null) removeStored(STORAGE_KEYS.account);
+      else store(STORAGE_KEYS.account, event.oldValue);
+    }
+    window.location.reload();
+  });
+
+  // 계정이나 다른 탭의 값을 이 화면에 옮긴다
+  function applyValues({ text, constellations }: Snapshot) {
+    primed = false; // 불러온 별은 새로 뜬 별처럼 울리지 않는다
+    applyingRemote = true;
+    input.value = text.slice(0, MAX_CHARS);
+    refresh();
+    cnames.replaceAll(constellations);
+    applyingRemote = false;
+    primed = true;
+  }
+
+  const localValues = (): Snapshot => ({ text: input.value, constellations: records });
+
+  // 다른 탭이 그사이 저장한 값이 있으면 이 화면에 옮긴다. 낡은 값을 보고 정하지 않게 한다
+  function adoptStored() {
+    commitInput();
+    const text = readStored(STORAGE_KEYS.journal) ?? input.value;
+    const { records: constellations, writable } = readConstellations();
+    const stored = { text, constellations: writable ? constellations : records };
+    if (JSON.stringify(stored) !== JSON.stringify(localValues())) applyValues(stored);
+  }
+
+  async function connectAccount() {
+    const base = hasUnsynced() ? null : structuredClone(localValues());
+    const stored = await fetchRemote();
+    if (!stored) return;
+    if (!stored.account) return account.show('signed-out');
+    accountId = stored.account;
+    account.show('signed-in', stored.username);
+    adoptStored();
+    const last = readStored(STORAGE_KEYS.account);
+    let action = decideSync({
+      remote: stored.journal && { text: stored.journal.text, constellations: stored.constellations },
+      local: localValues(),
+      owner: last === null ? 'unknown' : last === stored.account ? 'same' : 'other',
+      unsynced: hasUnsynced(),
+      base,
+    });
+    if (action === 'ask') {
+      const keep = await account.askKeep();
+      if (!keep) return account.notify(ACCOUNT_MESSAGES.undecided);
+      action = keep === 'account' ? 'pull' : 'push';
+      if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
+    }
+    if (action === 'pull') applyValues({ text: stored.journal?.text ?? '', constellations: stored.constellations });
+    // 브라우저의 별자리를 읽지 못했으면 빈 목록이 계정의 별자리를 덮지 않게, 계정의 것을 이어 쓴다
+    else if (!readConstellations().writable) applyValues({ text: input.value, constellations: stored.constellations });
+    // 올리다가 탭을 닫아도 다음에 열 때 다시 올리도록, 계정을 적기 전에 표시한다
+    if (action === 'push') markUnsynced();
+    else clearUnsynced();
+    store(STORAGE_KEYS.account, stored.account);
+    remote = createRemoteSync(stored.account, expire);
+    if (action === 'push') {
+      remote.saveJournal(input.value);
+      remote.saveConstellations(records);
+    }
+  }
+  void connectAccount();
+
+  // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로 돌려보낸다
+  if (new URLSearchParams(window.location.search).has('error')) {
+    account.notify(ACCOUNT_MESSAGES.signInFailed);
+    window.history.replaceState(null, '', window.location.pathname);
+  }
 
   // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
   connectLlmEngine().then((engine) => {

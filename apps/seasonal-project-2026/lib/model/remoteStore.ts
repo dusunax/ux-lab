@@ -1,35 +1,60 @@
-// Neo4j 저장소와 브라우저를 잇는다. 서버에 Neo4j 설정이 없으면 아무것도 하지 않고 브라우저 저장만 쓴다.
-// 처음 열 때: Neo4j에 일지가 있으면 그것을 따르고(브라우저 값을 덮는다), 없으면 브라우저 값을 올린다.
-// 다만 Neo4j에 아직 못 올린 브라우저 변경이 있으면 덮지 않고 그것을 올린다.
-// 그다음부터는 글과 별자리가 바뀔 때마다 잠깐 기다렸다가 Neo4j에도 쓴다.
+// 원격 저장소(Neo4j)와 브라우저를 잇는다. 로그인하지 않았거나 서버에 설정이 없으면 브라우저 저장만 쓴다.
+// 처음 열 때 무엇을 남길지는 syncDecision.ts가 정하고, 그다음부터는 바뀔 때마다 잠깐 기다렸다가 원격 저장소에도 쓴다.
 import type { ConstellationRecord } from './constellations';
 import { readStored, store, STORAGE_KEYS } from '../storage';
 
 const SAVE_DELAY_MS = 2000;
-const USER_HEADER = 'x-observatory-user';
+const SAVE_TIMEOUT_MS = 20000;
 
-export interface RemoteJournal {
+export interface RemoteState {
+  account: string | null; // 로그인하지 않았으면 null
+  username: string;
   journal: { text: string; updatedAt: string } | null;
   constellations: ConstellationRecord[];
 }
 
 // 켜져 있지 않거나 닿지 않으면 null
-export async function fetchRemote(userId: string): Promise<RemoteJournal | null> {
+export async function fetchRemote(): Promise<RemoteState | null> {
   try {
-    const response = await fetch('/api/journal', { headers: { [USER_HEADER]: userId }, cache: 'no-store' });
+    const response = await fetch('/api/journal', { cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) });
     if (!response.ok) return null;
     const data = await response.json();
     if (!data.enabled) return null;
-    return { journal: data.journal ?? null, constellations: Array.isArray(data.constellations) ? data.constellations : [] };
+    return {
+      account: data.account ?? null,
+      username: data.username ?? '',
+      journal: data.journal ?? null,
+      constellations: Array.isArray(data.constellations) ? data.constellations : [],
+    };
   } catch {
     return null;
   }
 }
 
-// 브라우저에서 글이나 별자리를 바꾸면 세우고, 바뀐 값이 모두 Neo4j에 저장되면 내린다.
-// Neo4j에 닿지 못한 동안 쓴 글이 다음에 열 때 Neo4j의 옛 값으로 덮이지 않게 한다
+// 저장된 이름을 돌려준다. 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었으면 'signed-out', 저장하지 못했으면 null
+export async function saveUsername(account: string, username: string): Promise<{ username: string } | 'signed-out' | null> {
+  try {
+    const response = await fetch('/api/username', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account, username }),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if (response.status === 401 || response.status === 409) return 'signed-out';
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// 브라우저에서 글이나 별자리를 바꾸면 세우고, 바뀐 값이 모두 원격 저장소에 저장되면 내린다.
+// 원격 저장소에 닿지 못한 동안 쓴 글이 다음에 열 때 옛 값으로 덮이지 않게 한다
 export function markUnsynced() {
   store(STORAGE_KEYS.unsynced, '1');
+}
+
+export function clearUnsynced() {
+  store(STORAGE_KEYS.unsynced, '');
 }
 
 export function hasUnsynced(): boolean {
@@ -40,7 +65,7 @@ function debounced(send: () => Promise<Response>, label: string, onSaved: () => 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let warned = false;
   let version = 0; // 바뀔 때마다 올려, 마지막 값까지 저장됐는지 가린다
-  let running = false;
+  let running: Promise<void> | null = null;
   let again = false;
   let saved = true;
   const fire = async () => {
@@ -59,22 +84,21 @@ function debounced(send: () => Promise<Response>, label: string, onSaved: () => 
     }
   };
   // 한 번에 하나씩 보낸다. 보내는 동안 바뀌면 끝난 뒤 마지막 값을 다시 보내, 늦게 도착한 옛 값이 이기지 않게 한다
-  const run = async () => {
+  const run = (): Promise<void> => {
     timer = undefined;
     if (running) {
       again = true;
-      return;
+      return running;
     }
-    running = true;
-    try {
-      await fire();
-    } finally {
-      running = false;
-      if (again) {
+    running = (async () => {
+      do {
         again = false;
-        void run();
-      }
-    }
+        await fire();
+      } while (again);
+    })().finally(() => {
+      running = null;
+    });
+    return running;
   };
   return {
     get saved() {
@@ -86,9 +110,23 @@ function debounced(send: () => Promise<Response>, label: string, onSaved: () => 
       clearTimeout(timer);
       timer = setTimeout(run, SAVE_DELAY_MS);
     },
+    // 기다리던 저장과 보내던 저장을 모두 마친다. 마지막 값까지 저장됐으면 true
+    async flush(): Promise<boolean> {
+      const waiting = timer !== undefined;
+      clearTimeout(timer);
+      timer = undefined;
+      if (waiting || (!saved && !running)) await run();
+      else if (running) await running;
+      return saved;
+    },
+    cancel() {
+      clearTimeout(timer);
+      timer = undefined;
+      again = false;
+    },
     // 탭을 닫기 전에 기다리던 저장을 바로 보낸다. 앞 요청을 기다릴 수 없어 겹칠 수 있지만,
     // 저장이 확인되지 않으면 표시가 남아 다음에 열 때 브라우저 값을 다시 올린다
-    flush() {
+    sendNow() {
       if (timer === undefined && !again) return;
       clearTimeout(timer);
       timer = undefined;
@@ -98,32 +136,55 @@ function debounced(send: () => Promise<Response>, label: string, onSaved: () => 
   };
 }
 
-export function createRemoteSync(userId: string) {
+// onSignedOut: 세션이 끝났거나 다른 탭에서 계정이 바뀌어 더 저장할 수 없을 때 한 번 부른다
+export function createRemoteSync(account: string, onSignedOut: () => void) {
   let text = '';
   let records: readonly ConstellationRecord[] = [];
-  const put = (path: string, body: object) => fetch(path, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ user: userId, ...body }),
-    keepalive: true,
-  });
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    journal.cancel();
+    constellations.cancel();
+  };
+  const put = async (path: string, body: object) => {
+    const response = await fetch(path, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account, ...body }), // 서버는 세션과 같은지 비교만 한다
+      keepalive: true,
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if ((response.status === 401 || response.status === 409) && !stopped) {
+      stop();
+      onSignedOut();
+    }
+    return response;
+  };
   const settle = () => {
-    if (journal.saved && constellations.saved) store(STORAGE_KEYS.unsynced, '');
+    if (journal.saved && constellations.saved) clearUnsynced();
   };
   const journal = debounced(() => put('/api/journal', { text }), '일지', settle);
   const constellations = debounced(() => put('/api/constellations', { constellations: records }), '별자리', settle);
   window.addEventListener('pagehide', () => {
-    journal.flush();
-    constellations.flush();
+    if (stopped) return;
+    journal.sendNow();
+    constellations.sendNow();
   });
   return {
     saveJournal(next: string) {
+      if (stopped) return;
       text = next;
       journal.schedule();
     },
     saveConstellations(next: readonly ConstellationRecord[]) {
+      if (stopped) return;
       records = next;
       constellations.schedule();
     },
+    async flush(): Promise<boolean> {
+      const saved = await Promise.all([journal.flush(), constellations.flush()]);
+      return saved.every(Boolean);
+    },
+    stop,
   };
 }
