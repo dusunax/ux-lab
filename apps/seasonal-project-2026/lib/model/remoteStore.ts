@@ -47,6 +47,22 @@ export async function saveUsername(account: string, username: string): Promise<{
   }
 }
 
+// 계정에 저장된 정보를 모두 지운다. 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었으면 'signed-out'
+export async function deleteAccount(account: string): Promise<'deleted' | 'signed-out' | 'failed'> {
+  try {
+    const response = await fetch('/api/account', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account }),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+    if (response.status === 401 || response.status === 409) return 'signed-out';
+    return response.ok ? 'deleted' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
 // 브라우저에서 글이나 별자리를 바꾸면 세우고, 바뀐 값이 모두 원격 저장소에 저장되면 내린다.
 // 원격 저장소에 닿지 못한 동안 쓴 글이 다음에 열 때 옛 값으로 덮이지 않게 한다
 export function markUnsynced() {

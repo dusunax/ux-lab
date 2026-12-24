@@ -1,6 +1,6 @@
 // 별자리 저장 API. 별자리는 통째로 바꿔 쓴다(구성원은 이름 지을 때 고정한 값).
 import { NextResponse } from 'next/server';
-import { accountsEnabled, authorizeWrite } from '../../../lib/server/auth';
+import { accountsEnabled, authorizeWrite, SIGN_IN_REQUIRED } from '../../../lib/server/auth';
 import { saveConstellations } from '../../../lib/server/journalStore';
 import { parseConstellations } from '../../../lib/server/validate';
 
@@ -20,7 +20,7 @@ export async function PUT(request: Request) {
   const records = parseConstellations(body.constellations);
   if (!records) return NextResponse.json({ error: 'invalid-constellations' }, { status: 400 });
   try {
-    await saveConstellations(auth.user, records);
+    if (!(await saveConstellations(auth.user, records))) return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Neo4j에 별자리를 저장하지 못했다.', error);

@@ -3,6 +3,9 @@
 import { getServerSession, type NextAuthOptions, type Session } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import { neo4jEnabled } from './neo4j';
+import { createUser, type SessionUser } from './userStore';
+
+export const SIGN_IN_REQUIRED = 'sign-in-required';
 
 export function authEnabled(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.NEXTAUTH_SECRET);
@@ -29,24 +32,32 @@ export function authOptions(): NextAuthOptions {
     // 로그인을 취소하거나 실패하면 앱으로 돌아온다(/?error=…)
     pages: { signIn: '/', error: '/' },
     callbacks: {
-      jwt: ({ token, account }) => ({ sub: account?.providerAccountId ?? token.sub }),
-      session: ({ session, token }) => ({ expires: session.expires, user: { id: token.sub } as Session['user'] }),
+      // account는 로그인할 때만 온다. 사용자를 만들지 못하면 로그인도 실패로 끝난다
+      jwt: async ({ token, account }) => {
+        if (!account) return { sub: token.sub, since: token.since };
+        const since = Date.now();
+        await createUser({ id: storeId(account.providerAccountId), since });
+        return { sub: account.providerAccountId, since };
+      },
+      session: ({ session, token }) => ({ expires: session.expires, user: { id: token.sub, since: token.since } as Session['user'] }),
     },
   };
 }
 
-// 로그인한 사용자의 저장소 id. 로그인하지 않았으면 null
-export async function sessionUserId(): Promise<string | null> {
+const storeId = (sub: string) => `google-${sub}`;
+
+// 쿠키에 적힌 사용자. 로그인하지 않았으면 null. 계정이 아직 있는지는 저장소에서 확인한다
+export async function sessionUser(): Promise<SessionUser | null> {
   const session = await getServerSession(authOptions());
-  const sub = (session?.user as { id?: string } | undefined)?.id;
-  return sub ? `google-${sub}` : null;
+  const user = session?.user as { id?: string; since?: number } | undefined;
+  return user?.id ? { id: storeId(user.id), since: user.since ?? 0 } : null;
 }
 
 // 쓰기 요청의 주인을 정한다. account는 화면이 알고 있던 계정이고 세션과 비교만 한다.
 // 다른 탭에서 계정을 바꿨으면 거절해, 앞 계정의 글이 새 계정에 저장되지 않게 한다
-export async function authorizeWrite(account: unknown): Promise<{ user: string } | { error: string; status: number }> {
-  const user = await sessionUserId();
-  if (!user) return { error: 'sign-in-required', status: 401 };
-  if (account !== user) return { error: 'account-changed', status: 409 };
+export async function authorizeWrite(account: unknown): Promise<{ user: SessionUser } | { error: string; status: number }> {
+  const user = await sessionUser();
+  if (!user) return { error: SIGN_IN_REQUIRED, status: 401 };
+  if (account !== user.id) return { error: 'account-changed', status: 409 };
   return { user };
 }

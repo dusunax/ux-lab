@@ -1,5 +1,5 @@
 // 일지 그래프 저장소(서버 전용). 모델:
-//   (:User {id, username})-[:OWNS]->(:Journal {id, year, text, updatedAt})
+//   (:User {id, username, createdAt})-[:OWNS]->(:Journal {id, year, text, updatedAt})
 //   (:Journal)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, journalId, label, type, catalogId, month})
 //   (:Journal)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
 //   (:Journal)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
@@ -11,6 +11,7 @@ import type { RelationType } from '../analysis/types';
 import type { ConstellationRecord } from '../model/constellations';
 import { catalogId } from '../sky/catalog';
 import { read, write } from './neo4j';
+import { lockUser, type SessionUser } from './userStore';
 
 export const JOURNAL_YEAR = '2026';
 const PREDICATE: Record<RelationType, string> = { with: 'P710', at: 'P276', when: 'P585', cause: 'P828' };
@@ -72,14 +73,17 @@ export async function loadJournal(userId: string): Promise<{ journal: StoredJour
   });
 }
 
-// 한 트랜잭션에서 그 일지의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다
-export async function saveJournal(userId: string, text: string): Promise<string> {
+// 한 트랜잭션에서 그 일지의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다.
+// 저장한 때를 돌려주고, 삭제한 계정이면 null
+export async function saveJournal(user: SessionUser, text: string): Promise<string | null> {
+  const userId = user.id;
   const journalId = journalIdOf(userId);
   const data = analyzeForStore(text);
   const updatedAt = new Date().toISOString();
-  await write(async (tx) => {
+  return write(async (tx) => {
+    if (!(await lockUser(tx, user))) return null;
     await tx.run(
-      `MERGE (u:User {id: $userId})
+      `MATCH (u:User {id: $userId})
        MERGE (j:Journal {id: $journalId})
        SET j.year = $year, j.text = $text, j.updatedAt = $updatedAt
        MERGE (u)-[:OWNS]->(j)`,
@@ -122,20 +126,23 @@ export async function saveJournal(userId: string, text: string): Promise<string>
        DETACH DELETE n`,
       { journalId },
     );
+    return updatedAt;
   });
-  return updatedAt;
 }
 
-// 별자리는 통째로 바꿔 쓴다. 구성원 개체가 아직(또는 더는) 글에 없으면 이름만 가진 개체로 만들어 둔다
-export async function saveConstellations(userId: string, records: readonly ConstellationRecord[]) {
+// 별자리는 통째로 바꿔 쓴다. 구성원 개체가 아직(또는 더는) 글에 없으면 이름만 가진 개체로 만들어 둔다.
+// 삭제한 계정이면 false
+export async function saveConstellations(user: SessionUser, records: readonly ConstellationRecord[]): Promise<boolean> {
+  const userId = user.id;
   const journalId = journalIdOf(userId);
   const rows = records.map((r) => ({
     id: r.id, name: r.name, createdAt: r.createdAt, anchor: r.anchor,
     members: [...new Set([r.anchor, ...r.members])],
   }));
-  await write(async (tx) => {
+  return write(async (tx) => {
+    if (!(await lockUser(tx, user))) return false;
     await tx.run(
-      `MERGE (u:User {id: $userId})
+      `MATCH (u:User {id: $userId})
        MERGE (j:Journal {id: $journalId})
        ON CREATE SET j.year = $year, j.text = '', j.updatedAt = ''
        MERGE (u)-[:OWNS]->(j)`,
@@ -166,5 +173,6 @@ export async function saveConstellations(userId: string, records: readonly Const
        DETACH DELETE n`,
       { journalId },
     );
+    return true;
   });
 }

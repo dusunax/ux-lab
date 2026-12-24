@@ -188,8 +188,11 @@ export default function Observatory() {
                 <p className="account-note">로그아웃해도 글은 계정에 남아요.</p>
                 <button id="sign-out" type="button" className="ghost">로그아웃</button>
               </div>
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a className="account-privacy" href="/privacy">개인정보처리방침</a>
+              <div className="account-links">
+                <button id="delete-account" type="button" hidden>계정 삭제</button>
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a href="/privacy">개인정보처리방침</a>
+              </div>
             </div>
             <div className="sky-tools">
               {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
