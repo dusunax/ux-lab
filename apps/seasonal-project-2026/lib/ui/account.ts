@@ -8,11 +8,12 @@ export type Keep = 'account' | 'browser';
 interface AccountOptions {
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
+  onDelete: () => void;
   // 저장한 이름이나 저장하지 못한 이유를 돌려준다. 로그인이 풀렸으면 null이고, 알림은 부른 쪽이 띄운다
   onRename: (username: string) => Promise<{ username: string } | { error: string } | null>;
 }
 
-export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
+export function initAccount({ onSignIn, onSignOut, onDelete, onRename }: AccountOptions) {
   const openButton = $<HTMLButtonElement>('#account-btn');
   const popup = $('#account');
   const title = $('#account-title');
@@ -24,6 +25,7 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
   const nameError = $('#username-error');
   const signInButton = $<HTMLButtonElement>('#sign-in');
   const signOutButton = $<HTMLButtonElement>('#sign-out');
+  const deleteButton = $<HTMLButtonElement>('#delete-account');
   const signedOut = $('#signed-out');
   const signedIn = $('#signed-in');
   const message = $('#account-message');
@@ -50,6 +52,7 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
   };
   bind(signInButton, onSignIn);
   bind(signOutButton, onSignOut, '로그아웃하는 중이에요');
+  deleteButton.addEventListener('click', onDelete);
 
   // 버튼에는 아이콘만 있어 이름을 따로 붙인다. 마우스를 올려도 같은 말이 보인다
   const describe = () => {
@@ -128,6 +131,7 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
       reveal(); // 버튼이 나타나기 전에 온 알림
       signedOut.hidden = state !== 'signed-out';
       signedIn.hidden = state !== 'signed-in';
+      deleteButton.hidden = state !== 'signed-in';
     },
     notify(text: string) {
       message.textContent = text;

@@ -12,7 +12,7 @@ import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { type ConstellationRecord, readConstellations } from './model/constellations';
-import { clearUnsynced, createRemoteSync, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
+import { clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
 import { decideSync, type Snapshot } from './model/syncDecision';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
@@ -38,6 +38,9 @@ const ACCOUNT_MESSAGES = {
   saveFailed: '원격 저장소에 저장하지 못해 로그아웃하지 않았어요. 잠시 뒤 다시 눌러 주세요.',
   renameFailed: '이름을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   signOutFailed: '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  deleting: '계정을 삭제하는 중이에요.',
+  deleted: '계정을 삭제했어요.',
+  deleteFailed: '계정을 삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   keptUnsaved: '로그아웃했어요. 그사이 바뀐 글은 이 브라우저에 남겨 뒀어요. 다시 로그인하면 계정에 올라가요.',
 };
 
@@ -249,6 +252,17 @@ export function startApp() {
       }
       if (notice) account.notify(notice);
     },
+    onDelete() {
+      const synced = Boolean(remote); // 어느 글을 남길지 고르지 않았으면 브라우저의 글은 계정의 것이 아니다
+      confirmThen({
+        title: '계정을 삭제할까요?',
+        lines: [
+          '계정에 저장된 글과 별자리, 이름이 모두 사라져요.',
+          synced ? '이 브라우저의 글도 함께 지워지고, 되돌릴 수 없어요.' : '되돌릴 수 없어요. 이 브라우저의 글은 남아요.',
+        ],
+        ok: '계정 삭제',
+      }, $('#account-btn'), () => void removeAccount(synced));
+    },
     async onRename(username) {
       const result = accountId ? await saveUsername(accountId, username) : 'signed-out';
       if (result === 'signed-out') {
@@ -259,6 +273,38 @@ export function startApp() {
       return result ?? { error: ACCOUNT_MESSAGES.renameFailed };
     },
   });
+
+  async function removeAccount(synced: boolean) {
+    const layout = $('.layout');
+    layout.inert = true;
+    account.notify(ACCOUNT_MESSAGES.deleting);
+    const result = accountId ? await deleteAccount(accountId) : 'signed-out';
+    if (result !== 'deleted') {
+      layout.inert = false;
+      if (result === 'failed') return account.notify(ACCOUNT_MESSAGES.deleteFailed);
+      remote?.stop();
+      return expire();
+    }
+    remote?.stop();
+    remote = null;
+    // 서버는 삭제한 계정의 쿠키를 받지 않으므로, 쿠키를 지우지 못해도 로그인은 이미 풀렸다
+    await signOutWithin();
+    if (synced) forgetAccount();
+    window.location.replace('/?deleted');
+  }
+
+  // 응답이 없으면 화면을 잠근 채 기다리지 않는다. 늦게라도 로그아웃되면 다음 저장 때 알게 된다
+  const signOutWithin = () => Promise.race([
+    signOut({ redirect: false }).then(() => true, () => true),
+    new Promise<boolean>((resolve) => { setTimeout(resolve, SIGN_OUT_TIMEOUT_MS, false); }),
+  ]);
+
+  // 이 브라우저에서 계정의 글을 지운다. 부른 뒤에는 화면을 새로 연다
+  function forgetAccount() {
+    leaving = true;
+    // 다른 탭은 계정 표시가 지워지는 것을 보고 새로고침하므로 맨 뒤에 지운다
+    [STORAGE_KEYS.journal, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.account].forEach(removeStored);
+  }
 
   // 저장을 마친 뒤에만 로그아웃하고, 로그아웃이 확인된 뒤에만 브라우저의 글을 지운다. 알릴 말이 있으면 돌려준다
   async function leave(): Promise<string | null> {
@@ -275,12 +321,7 @@ export function startApp() {
       if (!remote) return null; // 저장하다가 로그인이 풀린 것을 알았다. 안내는 이미 떴다
       if (!saved || hasUnsynced()) return ACCOUNT_MESSAGES.saveFailed;
     }
-    // 응답이 없으면 화면을 잠근 채 기다리지 않는다. 늦게라도 로그아웃되면 다음 저장 때 알게 된다
-    const answered = await Promise.race([
-      signOut({ redirect: false }).then(() => true, () => true),
-      new Promise<boolean>((resolve) => { setTimeout(resolve, SIGN_OUT_TIMEOUT_MS, false); }),
-    ]);
-    if (!answered) return ACCOUNT_MESSAGES.signOutFailed;
+    if (!(await signOutWithin())) return ACCOUNT_MESSAGES.signOutFailed;
     const after = await fetchRemote();
     if (!after || after.account) return ACCOUNT_MESSAGES.signOutFailed;
     remote?.stop();
@@ -288,9 +329,7 @@ export function startApp() {
     account.show('signed-out');
     if (!synced) return null; // 계정에 저장하지 않던 글이라 브라우저에 남긴다
     if (hasUnsynced()) return ACCOUNT_MESSAGES.keptUnsaved; // 로그아웃하는 동안 다른 탭에서 글을 바꿨다
-    leaving = true;
-    // 다른 탭은 계정 표시가 지워지는 것을 보고 새로고침하므로 맨 뒤에 지운다
-    [STORAGE_KEYS.journal, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.account].forEach(removeStored);
+    forgetAccount();
     window.location.reload();
     return null;
   }
@@ -369,9 +408,10 @@ export function startApp() {
   }
   void connectAccount();
 
-  // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로 돌려보낸다
-  if (new URLSearchParams(window.location.search).has('error')) {
-    account.notify(ACCOUNT_MESSAGES.signInFailed);
+  // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로, 계정을 삭제하면 removeAccount가 /?deleted로 보낸다
+  const query = new URLSearchParams(window.location.search);
+  if (query.has('error') || query.has('deleted')) {
+    account.notify(query.has('error') ? ACCOUNT_MESSAGES.signInFailed : ACCOUNT_MESSAGES.deleted);
     window.history.replaceState(null, '', window.location.pathname);
   }
 

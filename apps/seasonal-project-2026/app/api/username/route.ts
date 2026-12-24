@@ -1,7 +1,7 @@
-// 유저네임 저장 API. 처음 이름은 GET /api/journal이 만든다.
+// 유저네임 저장 API. 처음 이름은 로그인할 때 만든다.
 import { NextResponse } from 'next/server';
 import { normalizeUsername } from '../../../lib/model/username';
-import { accountsEnabled, authorizeWrite } from '../../../lib/server/auth';
+import { accountsEnabled, authorizeWrite, SIGN_IN_REQUIRED } from '../../../lib/server/auth';
 import { saveUsername } from '../../../lib/server/userStore';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function PUT(request: Request) {
   const username = normalizeUsername(body.username);
   if (!username) return NextResponse.json({ error: 'invalid-username' }, { status: 400 });
   try {
-    await saveUsername(auth.user, username);
+    if (!(await saveUsername(auth.user, username))) return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
     return NextResponse.json({ username });
   } catch (error) {
     console.error('Neo4j에 유저네임을 저장하지 못했다.', error);

@@ -1,21 +1,22 @@
 // 일지 저장소 API. Neo4j 접속 정보는 서버 환경변수에만 있고, 브라우저에는 켜졌는지만 알린다.
 import { NextResponse } from 'next/server';
-import { accountsEnabled, authorizeWrite, sessionUserId } from '../../../lib/server/auth';
+import { accountsEnabled, authorizeWrite, SIGN_IN_REQUIRED, sessionUser } from '../../../lib/server/auth';
 import { loadJournal, saveJournal } from '../../../lib/server/journalStore';
-import { ensureUsername } from '../../../lib/server/userStore';
+import { loadUsername } from '../../../lib/server/userStore';
 import { validText } from '../../../lib/server/validate';
 
 export const dynamic = 'force-dynamic';
 
 // GET /api/journal → { enabled: false } | { enabled: true, account: null } | { enabled: true, account, username, journal, constellations }
-// 사용자는 세션 쿠키로만 정한다
+// 사용자는 세션 쿠키로만 정한다. 다른 기기에서 계정을 삭제했으면 로그인하지 않은 것으로 답한다
 export async function GET() {
   if (!accountsEnabled()) return NextResponse.json({ enabled: false });
-  const account = await sessionUserId();
-  if (!account) return NextResponse.json({ enabled: true, account: null });
+  const user = await sessionUser();
+  if (!user) return NextResponse.json({ enabled: true, account: null });
   try {
-    const [username, stored] = await Promise.all([ensureUsername(account), loadJournal(account)]);
-    return NextResponse.json({ enabled: true, account, username, ...stored });
+    const [username, stored] = await Promise.all([loadUsername(user), loadJournal(user.id)]);
+    if (username === null) return NextResponse.json({ enabled: true, account: null });
+    return NextResponse.json({ enabled: true, account: user.id, username, ...stored });
   } catch (error) {
     console.error('Neo4j에서 일지를 불러오지 못했다.', error);
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
@@ -35,7 +36,9 @@ export async function PUT(request: Request) {
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   if (!validText(body.text)) return NextResponse.json({ error: 'invalid-text' }, { status: 400 });
   try {
-    return NextResponse.json({ updatedAt: await saveJournal(auth.user, body.text) });
+    const updatedAt = await saveJournal(auth.user, body.text);
+    if (updatedAt === null) return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
+    return NextResponse.json({ updatedAt });
   } catch (error) {
     console.error('Neo4j에 일지를 저장하지 못했다.', error);
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
