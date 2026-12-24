@@ -309,6 +309,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .username-form input:focus { outline: none; border-color: var(--accent); }
 .username-form button { flex: none; height: 36px; padding: 0 0.7rem; font-size: 0.78rem; }
 .username-form .ghost { border-color: rgba(228, 217, 200, 0.4); color: var(--ink); }
+.account .username-error { margin: 0.5rem 0 0; font-size: 0.78rem; color: var(--accent); }
+.account .username-error:empty { display: none; }
 .account :is(h2, form, #username-edit)[hidden] { display: none; }
 /* 로그인된 상태의 얼굴 자리. 사진은 받지 않아 아이콘으로 둔다 */
 .account-face { display: none; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }

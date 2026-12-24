@@ -16,7 +16,7 @@ export interface RemoteState {
 // 켜져 있지 않거나 닿지 않으면 null
 export async function fetchRemote(): Promise<RemoteState | null> {
   try {
-    const response = await fetch('/api/journal', { cache: 'no-store' });
+    const response = await fetch('/api/journal', { cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) });
     if (!response.ok) return null;
     const data = await response.json();
     if (!data.enabled) return null;

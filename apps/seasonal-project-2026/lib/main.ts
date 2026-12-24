@@ -24,6 +24,7 @@ import { initTargetLabel } from './ui/targetLabel';
 
 const MAX_CHARS = 10000; // textarea의 maxLength와 같다
 const DEBOUNCE_MS = 260;
+const SIGN_OUT_TIMEOUT_MS = 10000;
 
 const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
   sample: { title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.', '지금 글은 되돌릴 수 없어요.'], ok: '교체' },
@@ -202,9 +203,9 @@ export function startApp() {
     const target = event.target as Element;
     if (target.matches('.legend, .sky-tools')) pick(null);
   });
-  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
+  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen) return;
     if (drawer.isOpen) drawer.close();
     else if (clist.isOpen) clist.close();
     else pick(null);
@@ -255,8 +256,7 @@ export function startApp() {
         expire();
         return null;
       }
-      if (!result) account.notify(ACCOUNT_MESSAGES.renameFailed);
-      return result?.username ?? null;
+      return result ?? { error: ACCOUNT_MESSAGES.renameFailed };
     },
   });
 
@@ -268,13 +268,19 @@ export function startApp() {
       if (hasUnsynced()) {
         // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
         remote.saveJournal(readStored(STORAGE_KEYS.journal) ?? '');
-        remote.saveConstellations(readConstellations().records);
+        const stored = readConstellations();
+        remote.saveConstellations(stored.writable ? stored.records : records);
       }
       const saved = await remote.flush();
       if (!remote) return null; // 저장하다가 로그인이 풀린 것을 알았다. 안내는 이미 떴다
       if (!saved || hasUnsynced()) return ACCOUNT_MESSAGES.saveFailed;
     }
-    await signOut({ redirect: false }).catch(() => undefined);
+    // 응답이 없으면 화면을 잠근 채 기다리지 않는다. 늦게라도 로그아웃되면 다음 저장 때 알게 된다
+    const answered = await Promise.race([
+      signOut({ redirect: false }).then(() => true, () => true),
+      new Promise<boolean>((resolve) => { setTimeout(resolve, SIGN_OUT_TIMEOUT_MS, false); }),
+    ]);
+    if (!answered) return ACCOUNT_MESSAGES.signOutFailed;
     const after = await fetchRemote();
     if (!after || after.account) return ACCOUNT_MESSAGES.signOutFailed;
     remote?.stop();
@@ -349,6 +355,8 @@ export function startApp() {
       if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
     }
     if (action === 'pull') applyValues({ text: stored.journal?.text ?? '', constellations: stored.constellations });
+    // 브라우저의 별자리를 읽지 못했으면 빈 목록이 계정의 별자리를 덮지 않게, 계정의 것을 이어 쓴다
+    else if (!readConstellations().writable) applyValues({ text: input.value, constellations: stored.constellations });
     // 올리다가 탭을 닫아도 다음에 열 때 다시 올리도록, 계정을 적기 전에 표시한다
     if (action === 'push') markUnsynced();
     else clearUnsynced();

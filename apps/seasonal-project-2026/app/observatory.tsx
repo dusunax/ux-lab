@@ -164,10 +164,11 @@ export default function Observatory() {
                     </button>
                   </div>
                   <form id="username-form" className="username-form" hidden>
-                    <input id="username-input" type="text" aria-label="이름" autoComplete="off" spellCheck={false} />
+                    <input id="username-input" type="text" aria-label="이름" aria-describedby="username-error" autoComplete="off" spellCheck={false} />
                     <button id="username-save" type="submit">저장</button>
                     <button id="username-cancel" type="button" className="ghost">취소</button>
                   </form>
+                  <p id="username-error" className="username-error" role="alert"></p>
                 </div>
               </header>
               <p id="account-message" className="account-message" role="status"></p>

@@ -8,8 +8,8 @@ export type Keep = 'account' | 'browser';
 interface AccountOptions {
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
-  // 저장한 이름을 돌려준다. 저장하지 못했으면 null이고, 알림은 부른 쪽이 띄운다
-  onRename: (username: string) => Promise<string | null>;
+  // 저장한 이름이나 저장하지 못한 이유를 돌려준다. 로그인이 풀렸으면 null이고, 알림은 부른 쪽이 띄운다
+  onRename: (username: string) => Promise<{ username: string } | { error: string } | null>;
 }
 
 export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
@@ -20,6 +20,8 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
   const form = $<HTMLFormElement>('#username-form');
   const nameInput = $<HTMLInputElement>('#username-input');
   const saveButton = $<HTMLButtonElement>('#username-save');
+  const cancelButton = $<HTMLButtonElement>('#username-cancel');
+  const nameError = $('#username-error');
   const signInButton = $<HTMLButtonElement>('#sign-in');
   const signOutButton = $<HTMLButtonElement>('#sign-out');
   const signedOut = $('#signed-out');
@@ -32,19 +34,22 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
     if (message.textContent && !openButton.hidden && !popup.matches(':popover-open')) popup.showPopover();
   };
 
-  const bind = (button: HTMLButtonElement, action: () => Promise<void>) => {
+  const bind = (button: HTMLButtonElement, action: () => Promise<void>, pending?: string) => {
+    const label = button.textContent;
     button.addEventListener('click', async () => {
       button.disabled = true; // 끝나기 전에 두 번 누르지 않게 한다
       message.textContent = '';
+      if (pending) button.textContent = pending;
       try {
         await action();
       } finally {
+        if (pending) button.textContent = label;
         button.disabled = false;
       }
     });
   };
   bind(signInButton, onSignIn);
-  bind(signOutButton, onSignOut);
+  bind(signOutButton, onSignOut, '로그아웃하는 중이에요');
 
   // 버튼에는 아이콘만 있어 이름을 따로 붙인다. 마우스를 올려도 같은 말이 보인다
   const describe = () => {
@@ -53,46 +58,67 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
     openButton.title = text;
   };
 
+  // 이름 입력 오류는 계정 알림(message)과 따로 둔다. 이름을 고쳐도 계정 알림이 지워지지 않게 한다
+  const showNameError = (text: string) => {
+    nameError.textContent = text;
+    nameInput.setAttribute('aria-invalid', String(Boolean(text)));
+  };
+  let saving = false;
+  const setSaving = (on: boolean) => {
+    saving = on;
+    saveButton.disabled = on;
+    cancelButton.disabled = on; // 이미 보낸 이름은 취소할 수 없다
+    nameInput.readOnly = on;
+  };
   const editing = (on: boolean) => {
+    showNameError('');
     form.hidden = !on;
     title.hidden = on;
     editButton.hidden = on || openButton.dataset.state !== 'signed-in';
   };
   editButton.addEventListener('click', () => {
-    message.textContent = '';
     nameInput.value = title.textContent ?? '';
     editing(true);
     nameInput.select();
   });
-  $('#username-cancel').addEventListener('click', () => {
-    message.textContent = '';
+  cancelButton.addEventListener('click', () => {
     editing(false);
     editButton.focus();
   });
-  // 고치다가 팝업을 닫으면 그만둔 것으로 본다
-  popup.addEventListener('toggle', (event) => {
-    if ((event as ToggleEvent).newState === 'closed') editing(false);
+  let popupOpen = false;
+  // toggle은 조금 늦게 와서, 열자마자 누른 Esc를 놓치지 않게 beforetoggle로 적는다
+  popup.addEventListener('beforetoggle', (event) => {
+    popupOpen = (event as ToggleEvent).newState === 'open';
+  });
+  popup.addEventListener('toggle', () => {
+    // 고치다가 팝업을 닫으면 그만둔 것으로 본다. 저장하는 중이면 결과를 보고 정한다
+    if (!popupOpen && !saving) editing(false);
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (saveButton.disabled) return;
+    if (saving) return;
     const next = normalizeUsername(nameInput.value);
-    message.textContent = next ? '' : '이름은 1~20자로 쓰고, 보이지 않는 글자는 빼 주세요.';
+    showNameError(next ? '' : '이름은 1~20자로 쓰고, 보이지 않는 글자는 빼 주세요.');
     if (!next) return nameInput.focus();
-    saveButton.disabled = true;
-    try {
-      const saved = next === title.textContent ? next : await onRename(next);
-      if (saved === null) return;
-      title.textContent = saved;
-      describe();
-      editing(false);
-      if (popup.matches(':popover-open')) editButton.focus();
-    } finally {
-      saveButton.disabled = false;
+    setSaving(true);
+    const result = next === title.textContent ? { username: next } : await onRename(next);
+    setSaving(false);
+    if (!result || openButton.dataset.state !== 'signed-in') return;
+    if ('error' in result) {
+      showNameError(result.error);
+      if (!popupOpen) popup.showPopover(); // 저장하는 동안 닫았어도 실패는 알린다
+      return;
     }
+    title.textContent = result.username;
+    describe();
+    editing(false);
+    if (popupOpen) editButton.focus();
   });
 
   return {
+    get isOpen() {
+      return popupOpen;
+    },
     show(state: AccountState, username = '') {
       openButton.hidden = state === 'hidden';
       openButton.dataset.state = state;
