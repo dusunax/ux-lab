@@ -1,5 +1,5 @@
-// 임시 사용자: 로그인(OAuth)을 붙이기 전까지 브라우저마다 무작위 id를 하나 만들어 저장하고, 모든 저장값의 주인으로 쓴다.
-// 나중에 로그인하면 서버가 이 임시 id의 일지·별자리를 로그인한 사용자에게 옮긴다(claim).
+// 브라우저마다 만드는 임시 id. 브라우저에 저장한 별자리의 주인으로만 적고 서버로 보내지 않는다.
+// 원격 저장소의 주인은 서버가 로그인 세션으로 정한다(lib/server/auth.ts).
 import { readStored, store, STORAGE_KEYS } from '../storage';
 
 export interface LocalUser {

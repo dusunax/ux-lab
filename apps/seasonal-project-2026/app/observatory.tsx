@@ -22,6 +22,12 @@ export default function Observatory() {
                 <p className="eyebrow"><span className="lamp" aria-hidden="true"></span>관측 일지 No.2026 · 맑음</p>
                 <h1 id="title">밤하늘 이어보기</h1>
                 <p className="hint">같은 문장에 나온 말끼리 선으로 이어진다.<br /><code>#태그</code>로 별을 직접 띄울 수 있다.</p>
+                {/* 원격 저장소와 Google 로그인을 모두 설정했을 때만 보인다(lib/ui/account.ts) */}
+                <div id="account" className="account" hidden>
+                  <button id="sign-in" type="button" className="ghost" hidden>Google로 로그인</button>
+                  <button id="sign-out" type="button" className="ghost" hidden>로그아웃</button>
+                  <p id="account-message" role="status"></p>
+                </div>
               </header>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
               <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
@@ -43,6 +49,17 @@ export default function Observatory() {
                   <div className="confirm-actions">
                     <button value="cancel" className="ghost" autoFocus>취소</button>
                     <button id="confirm-ok" value="ok" className="danger"></button>
+                  </div>
+                </form>
+              </dialog>
+              <dialog id="keep-dialog" className="confirm" aria-labelledby="keep-title" aria-describedby="keep-message">
+                <form method="dialog">
+                  <h2 id="keep-title">어느 글을 남길까?</h2>
+                  <p id="keep-message">계정과 이 브라우저에 서로 다른 글이 있다. 고르지 않은 글은 되돌릴 수 없다.</p>
+                  <div className="confirm-actions">
+                    <button value="later" className="ghost" autoFocus>나중에</button>
+                    <button value="account">계정의 글</button>
+                    <button value="browser">이 브라우저의 글</button>
                   </div>
                 </form>
               </dialog>

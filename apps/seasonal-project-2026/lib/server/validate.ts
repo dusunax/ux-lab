@@ -1,5 +1,4 @@
-// API 입력 검사(서버 전용). 임시 사용자 id는 브라우저가 만든 값이라 인증이 아니다.
-// 로그인(OAuth)을 붙이기 전까지는 이 Mac에서만 접속하는 1인용 로컬 저장소로 쓴다.
+// API 입력 검사(서버 전용). 누구의 값인지는 lib/server/auth.ts가 세션으로 정한다.
 import type { ConstellationRecord } from '../model/constellations';
 
 export const MAX_TEXT = 10000;
@@ -7,10 +6,6 @@ const MAX_CONSTELLATIONS = 200;
 const MAX_MEMBERS = 120;
 const MAX_NAME = 20;
 const MAX_LABEL = 40;
-
-export function validUserId(value: unknown): value is string {
-  return typeof value === 'string' && /^anon-[0-9a-z-]{8,64}$/.test(value);
-}
 
 export function validText(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_TEXT;
