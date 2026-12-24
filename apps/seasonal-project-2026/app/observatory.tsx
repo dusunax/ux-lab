@@ -4,6 +4,19 @@
 // 이 컴포넌트는 상태가 없어서 다시 렌더링되지 않으므로 둘이 부딪히지 않는다.
 import { useEffect } from 'react';
 
+// Lucide의 telescope 아이콘(ISC 라이선스, https://lucide.dev/icons/telescope)
+const Telescope = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44" />
+    <path d="m13.56 11.747 4.332-.924" />
+    <path d="m16 21-3.105-6.21" />
+    <path d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z" />
+    <path d="m6.158 8.633 1.114 4.456" />
+    <path d="m8 21 3.105-6.21" />
+    <circle cx="12" cy="13" r="2" />
+  </svg>
+);
+
 export default function Observatory() {
   useEffect(() => {
     import('../lib/main').then(({ startApp }) => startApp());
@@ -22,12 +35,6 @@ export default function Observatory() {
                 <p className="eyebrow"><span className="lamp" aria-hidden="true"></span>관측 일지 No.2026 · 맑음</p>
                 <h1 id="title">밤하늘 이어보기</h1>
                 <p className="hint">같은 문장에 나온 말끼리 선으로 이어진다.<br /><code>#태그</code>로 별을 직접 띄울 수 있다.</p>
-                {/* 원격 저장소와 Google 로그인을 모두 설정했을 때만 보인다(lib/ui/account.ts) */}
-                <div id="account" className="account" hidden>
-                  <button id="sign-in" type="button" className="ghost" hidden>Google로 로그인</button>
-                  <button id="sign-out" type="button" className="ghost" hidden>로그아웃</button>
-                  <p id="account-message" role="status"></p>
-                </div>
               </header>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
               <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
@@ -140,6 +147,37 @@ export default function Observatory() {
 
           <section className="sky-wrap" aria-label="회고 지식 그래프">
             <svg id="sky" className="hide-labels" role="img" aria-label="입력한 글에서 만든 지식 그래프"></svg>
+            {/* 원격 저장소와 Google 로그인을 모두 설정했을 때만 보인다(lib/ui/account.ts) */}
+            <button id="account-btn" type="button" className="sky-btn account-btn" popoverTarget="account" aria-haspopup="dialog" hidden>
+              <Telescope />
+            </button>
+            <div id="account" className="account" popover="auto" role="dialog" aria-labelledby="account-title">
+              <header>
+                <span className="account-face" aria-hidden="true">
+                  <Telescope />
+                </span>
+                <div className="account-who">
+                  <h2 id="account-title"></h2>
+                </div>
+              </header>
+              <p id="account-message" className="account-message" role="status"></p>
+              <div id="signed-out" hidden>
+                {/* Google 로그인 버튼 지침의 밝은 테마. 로고의 색과 모양은 바꾸지 않는다 */}
+                <button id="sign-in" type="button" className="google-btn">
+                  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                  </svg>
+                  Google로 로그인
+                </button>
+              </div>
+              <div id="signed-in" hidden>
+                <p className="account-note">로그아웃해도 글은 계정에 남아요.</p>
+                <button id="sign-out" type="button" className="ghost">로그아웃</button>
+              </div>
+            </div>
             <div className="sky-tools">
               {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
               <button id="fullscreen" type="button" className="sky-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">

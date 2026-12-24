@@ -297,7 +297,7 @@ seasonal-project-2026/
 │   │   ├── catalog.ts          # 별 목록 번호(OJ)
 │   │   └── backdrop.ts         # 배경 별밭, 십자선, 눈금 다이얼
 │   ├── ui/
-│   │   ├── account.ts          # 로그인·로그아웃 버튼, 어느 글을 남길지 묻는 창
+│   │   ├── account.ts          # 로그인 버튼과 팝업, 어느 글을 남길지 묻는 창
 │   │   ├── stats.ts            # 통계 줄, 범례 개수
 │   │   ├── detail.ts           # 별 상세 패널
 │   │   ├── confirm.ts          # 확인 팝업
