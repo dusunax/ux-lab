@@ -77,7 +77,7 @@ export function initAccount({ onSignIn, onSignOut, onRename }: AccountOptions) {
     event.preventDefault();
     if (saveButton.disabled) return;
     const next = normalizeUsername(nameInput.value);
-    message.textContent = next ? '' : '이름은 1~20자로 쓰고, 보이지 않는 글자는 뺀다.';
+    message.textContent = next ? '' : '이름은 1~20자로 쓰고, 보이지 않는 글자는 빼 주세요.';
     if (!next) return nameInput.focus();
     saveButton.disabled = true;
     try {

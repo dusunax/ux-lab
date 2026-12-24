@@ -34,7 +34,7 @@ export default function Observatory() {
               <header>
                 <p className="eyebrow"><span className="lamp" aria-hidden="true"></span>관측 일지 No.2026 · 맑음</p>
                 <h1 id="title">밤하늘 이어보기</h1>
-                <p className="hint">같은 문장에 나온 말끼리 선으로 이어진다.<br /><code>#태그</code>로 별을 직접 띄울 수 있다.</p>
+                <p className="hint">같은 문장에 나온 말끼리 선으로 이어져요.<br /><code>#태그</code>로 별을 직접 띄울 수 있어요.</p>
               </header>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
               <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
@@ -61,8 +61,8 @@ export default function Observatory() {
               </dialog>
               <dialog id="keep-dialog" className="confirm" aria-labelledby="keep-title" aria-describedby="keep-message">
                 <form method="dialog">
-                  <h2 id="keep-title">어느 글을 남길까?</h2>
-                  <p id="keep-message">계정과 이 브라우저에 서로 다른 글이 있다. 고르지 않은 글은 되돌릴 수 없다.</p>
+                  <h2 id="keep-title">어느 글을 남길까요?</h2>
+                  <p id="keep-message">계정과 이 브라우저에 서로 다른 글이 있어요. 고르지 않은 글은 되돌릴 수 없어요.</p>
                   <div className="confirm-actions">
                     <button value="later" className="ghost" autoFocus>나중에</button>
                     <button value="account">계정의 글</button>
@@ -212,9 +212,9 @@ export default function Observatory() {
                 </button>
               </header>
               <ul id="clist-items" className="clist-items"></ul>
-              <p id="clist-empty" className="clist-empty">아직 이름 지은 별자리가 없다.<br />별을 골라 상세 패널에서 이름을 지을 수 있다.</p>
+              <p id="clist-empty" className="clist-empty">아직 이름 지은 별자리가 없어요.<br />별을 골라 상세 패널에서 이름을 지을 수 있어요.</p>
             </section>
-            <p id="empty" className="empty"><span className="empty-text">맑은 밤이다.<br />첫 문장을 쓰면 별이 뜰 것 같다.</span></p>
+            <p id="empty" className="empty"><span className="empty-text">맑은 밤이에요.<br />첫 문장을 쓰면 별이 뜰 것 같아요.</span></p>
 
             {/* 누르면 그 종류의 별만 남기는 필터. 다시 누르면 풀린다 */}
             <ul className="legend" aria-label="별 종류 필터">

@@ -5,7 +5,7 @@ import './styles/panel.css';
 
 export const metadata: Metadata = {
   title: '관측 일지 | 밤하늘 이어보기',
-  description: '회고 글을 쓰면 말들이 별이 되고, 같은 문장에 나온 말끼리 별자리로 이어진다.',
+  description: '회고 글을 쓰면 말들이 별이 되고, 같은 문장에 나온 말끼리 별자리로 이어져요.',
 };
 
 export const viewport: Viewport = {
