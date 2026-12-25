@@ -153,13 +153,17 @@ export function initDrawer({ paper, body, handle, closeButton, scrim, onToggle }
 }
 
 // 조종 패널은 데스크톱에서는 일지 아래에, 모바일에서는 밤하늘 쪽 팝업에 둔다. 요소를 그대로 옮겨 스위치 상태를 지킨다.
-export function initPanelPlace(panel: HTMLElement, body: HTMLElement, popup: HTMLElement) {
+export function initPanelPlace(panel: HTMLElement, body: HTMLElement, popup: HTMLDialogElement, button: HTMLElement) {
   const mobile = window.matchMedia(MOBILE_QUERY);
   function place() {
-    popup.hidePopover();
+    popup.close();
     (mobile.matches ? popup : body).append(panel);
   }
   mobile.addEventListener('change', place);
+  button.addEventListener('click', () => popup.showModal());
+  popup.addEventListener('click', (event) => {
+    if (event.target === popup) popup.close(); // 패널 바깥
+  });
   place();
 }
 

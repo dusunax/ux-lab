@@ -249,7 +249,7 @@ export function startApp() {
     input.focus();
   });
 
-  initPanelPlace($('#panel'), $('#paper-body'), $('#panel-pop'));
+  initPanelPlace($('#panel'), $('#paper-body'), $<HTMLDialogElement>('#panel-pop'), $('#panel-btn'));
   const targetInput = $<HTMLInputElement>('#year-input');
   initPanel({
     box: $('#panel'),
@@ -271,7 +271,7 @@ export function startApp() {
   });
   // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || document.querySelector('dialog[open], #panel-pop:popover-open') || account.isOpen) return;
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen) return;
     if (drawer.isOpen) drawer.close();
     else if (clist.isOpen) clist.close();
     else pick(null);

@@ -220,11 +220,11 @@ export default function Observatory() {
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12l3.5-6 4 3L13 3.5" /><circle cx="3" cy="12" r="1.3" /><circle cx="6.5" cy="6" r="1.3" /><circle cx="10.5" cy="9" r="1.3" /><circle cx="13" cy="3.5" r="1.3" /></svg>
               </button>
               {/* 모바일: 조종 패널을 연다 */}
-              <button id="panel-btn" type="button" className="sky-btn panel-btn" aria-label="조종 패널" aria-haspopup="dialog" popoverTarget="panel-pop">
+              <button id="panel-btn" type="button" className="sky-btn panel-btn" aria-label="조종 패널" aria-haspopup="dialog">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12M2 11h12" /><circle cx="10.5" cy="5" r="2" /><circle cx="5.5" cy="11" r="2" /></svg>
               </button>
             </div>
-            <div id="panel-pop" className="panel-pop" popover="auto" role="dialog" aria-label="조종 패널"></div>
+            <dialog id="panel-pop" className="panel-pop" aria-label="조종 패널"></dialog>
             <section id="clist" className="clist" aria-labelledby="clist-title" hidden>
               <header>
                 <h2 id="clist-title">별자리</h2>
