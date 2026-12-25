@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import '../styles/privacy.css';
 
 export const metadata: Metadata = {
-  title: '개인정보처리방침 | 밤하늘 이어보기',
+  title: '개인정보처리방침',
   description: '밤하늘 이어보기가 저장하는 정보와 지우는 방법이에요.',
 };
 
