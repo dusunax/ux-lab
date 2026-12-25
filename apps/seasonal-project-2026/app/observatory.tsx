@@ -199,7 +199,7 @@ export default function Observatory() {
                     AI 분석
                     <input id="ai-on" type="checkbox" role="switch" aria-describedby="ai-note" />
                   </label>
-                  <p id="ai-note">켜면 글을 외부 AI 서비스(OpenRouter)로 보내 감정과 관계를 더 자세히 찾아요.</p>
+                  <p id="ai-note">켜면 글을 외부 AI에 보내 감정과 관계를 더 자세히 찾아요. 끄면 더 보내지 않고 저장된 분석 결과도 지워요.</p>
                   <div id="ai-usage" className="ai-usage" hidden>
                     <svg viewBox="0 0 20 20" aria-hidden="true">
                       <circle cx="10" cy="10" r="8" />
