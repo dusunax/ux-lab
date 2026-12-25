@@ -15,7 +15,9 @@ import { initCleanupNotice } from './ui/cleanupNotice';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { restoreText } from './model/restoreText';
 import { type ConstellationRecord, readConstellations } from './model/constellations';
-import { clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
+import {
+  changedElsewhere, clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markEdited, markUnsynced, saveUsername,
+} from './model/remoteStore';
 import { decideSync, type Snapshot } from './model/syncDecision';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
@@ -40,6 +42,7 @@ const ACCOUNT_MESSAGES = {
   expired: '로그인이 풀렸어요. 글은 이 브라우저에 남아 있어요.',
   undecided: '어느 글을 남길지 고르지 않아 계정에 저장하지 않아요. 새로고침하면 다시 물어볼게요.',
   saveFailed: '원격 저장소에 저장하지 못해 로그아웃하지 않았어요. 잠시 뒤 다시 눌러 주세요.',
+  loadFailed: '계정의 글을 불러오지 못해 저장을 멈췄어요. 새로고침하면 다시 저장해요.',
   renameFailed: '이름을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   signOutFailed: '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   deleting: '계정을 삭제하는 중이에요.',
@@ -111,7 +114,7 @@ export function startApp() {
     membersOf: (anchor) => constellation.membersOf(anchor),
     onChange: (next) => {
       const json = JSON.stringify(next);
-      if (lastRecords !== null && json !== lastRecords && !applyingRemote) markUnsynced();
+      if (lastRecords !== null && json !== lastRecords && !applyingRemote) markEdited();
       lastRecords = json;
       records = next;
       constellation.setConstellations(next);
@@ -194,7 +197,7 @@ export function startApp() {
     renderCount();
     analyzer.update(input.value);
     store(STORAGE_KEYS.journal, input.value);
-    if (lastText !== null && input.value !== lastText && !applyingRemote) markUnsynced();
+    if (lastText !== null && input.value !== lastText && !applyingRemote) markEdited();
     lastText = input.value;
     remote?.saveJournal(input.value);
   }
@@ -303,6 +306,11 @@ export function startApp() {
     account.show('signed-out');
     account.notify(ACCOUNT_MESSAGES.expired);
   };
+  // 다른 기기나 탭에서 계정의 글을 바꿨다. 덮지 않고, 처음 열 때처럼 무엇을 남길지 다시 정한다
+  const reconnect = async () => {
+    remote = null;
+    if (!(await connectAccount())) account.notify(ACCOUNT_MESSAGES.loadFailed);
+  };
   const account = initAccount({
     async onSignIn() {
       commitInput();
@@ -375,7 +383,8 @@ export function startApp() {
   function forgetAccount() {
     leaving = true;
     // 다른 탭은 계정 표시가 지워지는 것을 보고 새로고침하므로 맨 뒤에 지운다
-    [STORAGE_KEYS.journal, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.account].forEach(removeStored);
+    [STORAGE_KEYS.journal, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.known, STORAGE_KEYS.edited, STORAGE_KEYS.account]
+      .forEach(removeStored);
   }
 
   // 저장을 마친 뒤에만 로그아웃하고, 로그아웃이 확인된 뒤에만 브라우저의 글을 지운다. 알릴 말이 있으면 돌려준다
@@ -386,6 +395,7 @@ export function startApp() {
     if (remote) {
       if (hasUnsynced()) {
         // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
+        remote.adoptKnown();
         remote.saveJournal(readStored(STORAGE_KEYS.journal) ?? '');
         const stored = readConstellations();
         remote.saveConstellations(stored.writable ? stored.records : records);
@@ -451,11 +461,14 @@ export function startApp() {
     if (JSON.stringify(stored) !== JSON.stringify(localValues())) applyValues(stored);
   }
 
-  async function connectAccount() {
-    const base = hasUnsynced() ? null : structuredClone(localValues());
+  // 계정의 글을 불러오지 못했으면 false
+  async function connectAccount(): Promise<boolean> {
     const stored = await fetchRemote();
-    if (!stored) return;
-    if (!stored.account) return account.show('signed-out');
+    if (!stored) return false;
+    if (!stored.account) {
+      account.show('signed-out');
+      return true;
+    }
     accountId = stored.account;
     account.show('signed-in', stored.username);
     adoptStored();
@@ -465,26 +478,33 @@ export function startApp() {
       local: localValues(),
       owner: last === null ? 'unknown' : last === stored.account ? 'same' : 'other',
       unsynced: hasUnsynced(),
-      base,
+      changed: changedElsewhere(stored.versions),
     });
     if (action === 'ask') {
-      const keep = await account.askKeep();
-      if (!keep) return account.notify(ACCOUNT_MESSAGES.undecided);
+      const keep = await account.askKeep({ account: stored.journal?.updatedAt, browser: readStored(STORAGE_KEYS.edited) });
+      if (!keep) {
+        account.notify(ACCOUNT_MESSAGES.undecided);
+        return true;
+      }
       action = keep === 'account' ? 'pull' : 'push';
       if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
     }
-    if (action === 'pull') applyValues({ text: stored.journal?.text ?? '', constellations: stored.constellations });
+    if (action === 'pull') {
+      applyValues({ text: stored.journal?.text ?? '', constellations: stored.constellations });
+      store(STORAGE_KEYS.edited, stored.journal?.updatedAt ?? '');
+    }
     // 브라우저의 별자리를 읽지 못했으면 빈 목록이 계정의 별자리를 덮지 않게, 계정의 것을 이어 쓴다
     else if (!readConstellations().writable) applyValues({ text: input.value, constellations: stored.constellations });
     // 올리다가 탭을 닫아도 다음에 열 때 다시 올리도록, 계정을 적기 전에 표시한다
     if (action === 'push') markUnsynced();
     else clearUnsynced();
     store(STORAGE_KEYS.account, stored.account);
-    remote = createRemoteSync(stored.account, expire);
+    remote = createRemoteSync({ account: stored.account, versions: stored.versions, onSignedOut: expire, onChanged: () => void reconnect() });
     if (action === 'push') {
       remote.saveJournal(input.value);
       remote.saveConstellations(records);
     }
+    return true;
   }
   void connectAccount();
 

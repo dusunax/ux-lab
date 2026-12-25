@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   constellations: 'year-constellation-2026:constellations',
   user: 'year-constellation-2026:user',
   unsynced: 'year-constellation-2026:unsynced',
+  known: 'year-constellation-2026:known', // 이 브라우저의 글이 바탕으로 삼은 계정의 버전
+  edited: 'year-constellation-2026:edited', // 글이나 별자리를 마지막으로 바꾼 때
   account: 'year-constellation-2026:account', // 이 브라우저의 글을 마지막으로 동기화한 계정 id
 } as const;
 

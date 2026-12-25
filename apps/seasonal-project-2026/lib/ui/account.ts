@@ -4,6 +4,7 @@ import { normalizeUsername } from '../model/username';
 
 export type AccountState = 'hidden' | 'signed-out' | 'signed-in';
 export type Keep = 'account' | 'browser';
+type SavedAt = Record<Keep, string | null | undefined>;
 
 interface AccountOptions {
   onSignIn: () => Promise<void>;
@@ -11,6 +12,12 @@ interface AccountOptions {
   onDelete: () => void;
   // 저장한 이름이나 저장하지 못한 이유를 돌려준다. 로그인이 풀렸으면 null이고, 알림은 부른 쪽이 띄운다
   onRename: (username: string) => Promise<{ username: string } | { error: string } | null>;
+}
+
+function formatTime(iso: string | null | undefined): string {
+  const date = new Date(iso ?? '');
+  return Number.isNaN(date.getTime()) ? '알 수 없어요'
+    : date.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 }
 
 export function initAccount({ onSignIn, onSignOut, onDelete, onRename }: AccountOptions) {
@@ -138,7 +145,9 @@ export function initAccount({ onSignIn, onSignOut, onDelete, onRename }: Account
       reveal();
     },
     // '나중에'를 누르거나 Esc로 닫으면 null
-    askKeep(): Promise<Keep | null> {
+    askKeep(savedAt: SavedAt): Promise<Keep | null> {
+      $('#keep-account-at').textContent = formatTime(savedAt.account);
+      $('#keep-browser-at').textContent = formatTime(savedAt.browser);
       return new Promise((resolve) => {
         dialog.addEventListener('close', () => {
           const value = dialog.returnValue;

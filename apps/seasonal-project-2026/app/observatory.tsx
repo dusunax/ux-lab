@@ -67,10 +67,14 @@ export default function Observatory() {
                   </div>
                 </form>
               </dialog>
-              <dialog id="keep-dialog" className="confirm" aria-labelledby="keep-title" aria-describedby="keep-message">
+              <dialog id="keep-dialog" className="confirm" aria-labelledby="keep-title" aria-describedby="keep-message keep-times">
                 <form method="dialog">
                   <h2 id="keep-title">어느 글을 남길까요?</h2>
-                  <p id="keep-message">계정과 이 브라우저에 서로 다른 글이 있어요. 고르지 않은 글은 되돌릴 수 없어요.</p>
+                  <p id="keep-message">계정과 이 브라우저에 서로 다른 글이 있어요. 고르지 않은 글은 되돌릴 수 없어요. &lsquo;나중에&rsquo;를 누르면 둘 다 그대로 남아요.</p>
+                  <dl id="keep-times" className="keep-times">
+                    <div><dt>계정의 글 저장</dt><dd id="keep-account-at"></dd></div>
+                    <div><dt>이 브라우저의 글 저장</dt><dd id="keep-browser-at"></dd></div>
+                  </dl>
                   <div className="confirm-actions">
                     <button value="later" className="ghost" autoFocus>나중에</button>
                     <button value="account">계정의 글</button>

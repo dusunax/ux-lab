@@ -6,6 +6,8 @@ const MAX_CONSTELLATIONS = 200;
 const MAX_MEMBERS = 120;
 const MAX_NAME = 20;
 const MAX_LABEL = 40;
+const MAX_BASE = 100;
+const MAX_VERSION = 64;
 
 export function validText(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_TEXT;
@@ -13,6 +15,17 @@ export function validText(value: unknown): value is string {
 
 const shortString = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max;
+
+// 저장 요청의 버전. base는 화면이 본 적 있는 버전들, version은 이번 저장에 붙일 새 버전이다
+export interface SaveVersion {
+  base: string[];
+  version: string;
+}
+
+export function parseSaveVersion({ base, version }: { base?: unknown; version?: unknown }): SaveVersion | null {
+  if (!Array.isArray(base) || base.length > MAX_BASE || !base.every((v) => typeof v === 'string' && v.length <= MAX_VERSION)) return null;
+  return shortString(version, MAX_VERSION) ? { base, version } : null;
+}
 
 export function parseConstellations(value: unknown): ConstellationRecord[] | null {
   if (!Array.isArray(value) || value.length > MAX_CONSTELLATIONS) return null;
