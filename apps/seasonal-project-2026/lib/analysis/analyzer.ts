@@ -62,7 +62,11 @@ export function createAnalyzer({
     emit(true);
     try {
       const raw = await engine.analyze(missing, { signal });
-      normalizeMentions(raw, missing).forEach((mentions, i) => remember(missing[i], mentions));
+      const rows: unknown[] = Array.isArray(raw) ? raw : [];
+      // 하루 한도를 넘어 AI가 읽지 않은 문장은 null로 온다. 규칙 결과를 그대로 둔다
+      normalizeMentions(rows, missing).forEach((mentions, i) => {
+        if (Array.isArray(rows[i])) remember(missing[i], mentions);
+      });
     } catch (error) {
       if (signal.aborted) return;
       onError(`${engine.name} 분석 실패, 규칙 결과를 유지한다:`, error);

@@ -42,6 +42,7 @@ const SCHEMA = [
   'CREATE CONSTRAINT entity_key IF NOT EXISTS FOR (e:Entity) REQUIRE e.key IS UNIQUE',
   // 별자리 id는 브라우저가 만든 값이라, 다른 일지의 id와 겹쳐도 서로 막지 않게 일지 id를 붙인 key로 가린다
   'CREATE CONSTRAINT constellation_key IF NOT EXISTS FOR (c:Constellation) REQUIRE c.key IS UNIQUE',
+  'CREATE CONSTRAINT ai_log_date IF NOT EXISTS FOR (l:AiLog) REQUIRE l.date IS UNIQUE',
 ];
 
 function ensureSchema(): Promise<void> {
