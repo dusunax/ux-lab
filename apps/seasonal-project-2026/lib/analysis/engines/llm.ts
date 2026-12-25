@@ -4,7 +4,7 @@ import type { AiStatus, Engine } from '../types';
 const ENDPOINT = '/api/analyze';
 const TIMEOUT_MS = 25000;
 
-export function createLlmEngine(): Engine {
+export function createLlmEngine(onOff: () => void): Engine {
   let pausedUntil = 0;
   return {
     id: 'llm',
@@ -18,6 +18,7 @@ export function createLlmEngine(): Engine {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sentences }),
       });
+      if (response.status === 403) onOff();
       if (!response.ok) throw new Error(`분석 요청 실패: ${response.status}`);
       const data: { mentions?: unknown; retryAfterMs?: number } = await response.json();
       if (data.retryAfterMs) pausedUntil = Date.now() + data.retryAfterMs;

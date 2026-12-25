@@ -307,7 +307,7 @@ export function startApp() {
   function applyAi(status: AiStatus) {
     aiStatus = status;
     const on = Boolean(status.enabled && status.on);
-    if (on !== analyzer.hasDeep) analyzer.setDeep(on ? createLlmEngine() : null);
+    if (on !== analyzer.hasDeep) analyzer.setDeep(on ? createLlmEngine(refreshAi) : null);
     account.showAi(status);
   }
   // 확인하지 못했으면 앞서 알던 설정을 그대로 두고 false를 돌려준다
