@@ -119,6 +119,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
       else Object.assign(n, { x: view.cx + (n.x - before.cx) * scale, y: view.cy + (n.y - before.cy) * scale });
     });
     render();
+    if (!before.r && view.r) reheat(); // 고리가 없던 동안에는 옮길 기준이 없어 별이 뭉쳐 있다. 이때만 다시 펼친다
   }
 
   function neighborsOf(id: string): Set<string> {
