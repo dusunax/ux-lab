@@ -3,7 +3,7 @@
 //   (:AiLog {date, users, limitUsers, requests, failures, sentences, chars, tokens, durationMs})
 //     모든 사용자의 하루 합계. 사용자를 알 수 있는 값은 적지 않고, 어떤 노드와도 잇지 않는다
 import type { AiUsage } from '../analysis/types';
-import { loadReadingsJson, packReadings, parseReadings, storeReadingsJson, type Readings } from './aiReadings';
+import { loadReadingsJson, mergeReadings, parseReadings, type Readings } from './aiReadings';
 import { journalIdOf } from './journalStore';
 import { read, write } from './neo4j';
 import { lockUser, OWN_USER, type SessionUser } from './userStore';
@@ -71,10 +71,7 @@ export async function reserveSentences(user: SessionUser, sentences: string[], v
 export async function saveReadings(user: SessionUser, version: string, fresh: Readings): Promise<void> {
   try {
     await write(async (tx) => {
-      if (!(await lockUser(tx, user))) return;
-      const journalId = journalIdOf(user.id);
-      const stored = parseReadings(await loadReadingsJson(tx, journalId), version);
-      await storeReadingsJson(tx, journalId, packReadings(version, new Map([...stored, ...fresh])));
+      if (await lockUser(tx, user)) await mergeReadings(tx, journalIdOf(user.id), version, fresh);
     });
   } catch (error) {
     console.error('AI 분석 결과를 저장하지 못했다.', error);
