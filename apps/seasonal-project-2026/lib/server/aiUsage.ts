@@ -49,7 +49,7 @@ async function isAiOn(tx: ManagedTransaction, userId: string): Promise<boolean> 
   return Boolean(result.records[0]?.get('isOn'));
 }
 
-// 끄면 저장한 분석 결과도 지운다. 이 세션이 쓸 수 있는 사용자가 없으면 false
+// 이 세션이 쓸 수 있는 사용자가 없으면 false
 export async function setAiOn(user: SessionUser, on: boolean): Promise<boolean> {
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return false;
@@ -102,7 +102,7 @@ export async function saveReadings(user: SessionUser, version: string, fresh: Re
   }
 }
 
-// 계정 팝업에 보여 줄 설정과 오늘 사용량. 이 세션이 쓸 수 있는 사용자가 없으면 null
+// 이 세션이 쓸 수 있는 사용자가 없으면 null
 export async function loadAiSettings({ id, since }: SessionUser): Promise<{ on: boolean; usage: AiUsage } | null> {
   const result = await read((tx) => tx.run(
     `${OWN_USER} RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used`,

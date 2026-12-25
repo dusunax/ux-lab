@@ -18,8 +18,7 @@ const validSentences = (value: unknown): value is string[] => Array.isArray(valu
 // 사용자마다 하루 한도를 세므로 로그인도 설정돼 있어야 한다
 const aiEnabled = () => llmConfig().enabled && accountsEnabled();
 
-// GET → { enabled: false } | { enabled: true, on, usage }. enabled는 이 사용자가 AI 분석을 쓸 수 있는지, on은 켰는지다.
-// 로그인한 사용자만 쓴다. 키·모델 이름은 돌려주지 않는다.
+// 키·모델 이름은 돌려주지 않는다.
 export async function GET() {
   const user = aiEnabled() ? await sessionUser() : null;
   if (!user) return NextResponse.json({ enabled: false });
@@ -32,7 +31,6 @@ export async function GET() {
   }
 }
 
-// PUT { account, on } → AI 분석을 켜거나 끈다
 export async function PUT(request: Request) {
   if (!aiEnabled()) return NextResponse.json({ error: 'llm-disabled' }, { status: 503 });
   let body: { account?: unknown; on?: unknown };

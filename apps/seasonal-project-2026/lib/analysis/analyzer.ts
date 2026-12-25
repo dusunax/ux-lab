@@ -101,7 +101,6 @@ export function createAnalyzer({
       schedule();
     },
     refine,
-    // 깊은 엔진은 나중에(서버 설정을 확인한 뒤) 붙거나, 사용자가 끄면 떨어진다
     setDeep(next) {
       deep = next;
       finished = null;

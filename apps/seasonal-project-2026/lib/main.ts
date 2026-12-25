@@ -301,7 +301,6 @@ export function startApp() {
   primed = true;
 
   let accountId: string | null = null; // 이 화면이 알고 있는 계정
-  // 서버에 키와 모델이 있고 사용자가 켰을 때만 AI 엔진을 붙인다
   let aiStatus: AiStatus = {};
   let aiChecks = 0;
   function applyAi(status: AiStatus) {

@@ -27,7 +27,6 @@ export function createLlmEngine(onOff: () => void): Engine {
   };
 }
 
-// 확인하지 못했으면 null
 export async function loadAiStatus(): Promise<AiStatus | null> {
   try {
     const response = await fetch(ENDPOINT);
