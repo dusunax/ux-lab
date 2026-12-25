@@ -73,13 +73,13 @@
 
 ### 저장 구조
 
-원격 저장소의 `User` 아래에 사용량(`AiUsage`)과 읽은 글(`AiReading`)을 더한다. 기존 노드는 바꾸지 않는다.
+원격 저장소(Neo4j)에 사용량(`AiUsage`)과 읽은 글(`AiReading`)을 더한다. 사용량은 `User`, 읽은 글은 `Journal` 아래에 둔다. 기존 노드는 바꾸지 않는다.
 
 ```mermaid
 erDiagram
   User ||--o{ AiUsage : USED
-  User ||--o{ AiReading : HAS_READING
-  User ||--o| Journal : OWNS
+  User ||--o{ Journal : OWNS
+  Journal ||--o{ AiReading : HAS_READING
   Journal ||--o{ Sentence : CONTAINS
   User {
     string id PK
@@ -90,11 +90,11 @@ erDiagram
     int sentences "그날 AI에 보낸 문장 수"
   }
   AiReading {
-    string key PK "사용자 id:해시(모델, 프롬프트 버전, 문장)"
+    string key PK "일지 id/해시(모델, 프롬프트, 문장)"
     string mentions "분석 결과 JSON"
   }
   Journal {
-    string id PK
+    string id PK "사용자 id:연도"
     string text
   }
   Sentence {
@@ -110,7 +110,9 @@ erDiagram
 
 **읽은 글(`AiReading`)**
 
-- 문장마다 하나씩 둔다. 한 글자라도 고치면 해시가 달라져 새 문장으로 본다. 모델이나 프롬프트를 바꿔도 다시 읽는다.
+- 문장마다 하나씩 둔다. 한 글자라도 고치면 해시가 달라져 새 문장으로 본다.
+- 해시에는 프롬프트 버전이 아니라 프롬프트 내용을 넣는다. 버전을 올리는 것을 잊어도 옛 결과가 나오지 않는다.
+- `User`가 아니라 `Journal` 아래에 둔다. 다른 해의 일지가 생겨도, 글을 저장할 때 그 일지의 결과까지 지우지 않게 하기 위해서다.
 - `Sentence`에 붙이지 않는다. 글을 저장할 때마다 `Sentence`를 모두 지우고 다시 만들어, 결과도 함께 사라지기 때문이다.
 - 글을 저장할 때 지금 글에 없는 문장의 결과를 지운다. 글에서 지운 내용이 남지 않고, 개수도 글 길이를 넘어 쌓이지 않는다.
 
@@ -132,6 +134,8 @@ sequenceDiagram
 ```
 
 - 결과 찾기와 사용량 더하기는 `lockUser`(`lib/server/userStore.ts`)로 사용자를 잠근 트랜잭션 하나에서 한다. 동시에 요청해도 한도를 넘지 않게 하기 위해서다.
+- AI 응답에 있는 문장만 저장한다. 지금 `parseResponse`는 빠진 문장을 빈 결과로 채우므로, 그대로 저장하면 그 문장을 다시 읽지 않는다.
+- 계정에 일지가 아직 없으면 결과를 화면에만 보여 주고 저장하지 않는다. 글이 저장된 뒤에 다시 읽는다.
 - AI를 기다리는 동안에는 잠그지 않는다. 최대 20초가 걸려 그동안 글 저장이 막히기 때문이다.
 - AI 호출이 실패하면 더한 사용량을 되돌린다.
 - 한도를 넘어도 저장된 결과는 돌려준다. 나머지 문장은 화면이 규칙 엔진 결과로 채운다.
