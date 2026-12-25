@@ -30,6 +30,9 @@ export default function Observatory() {
               <span className="grabber" aria-hidden="true"></span>
               <span className="drawer-title">관측 일지</span>
             </button>
+            <button id="drawer-close" type="button" className="drawer-close" aria-label="관측 일지 닫기">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+            </button>
             <div id="paper-body" className="paper-body">
               <header>
                 <p className="eyebrow"><span className="lamp" aria-hidden="true"></span>관측 일지 No.2026 · 맑음</p>
@@ -42,8 +45,6 @@ export default function Observatory() {
                 <div id="journal-marks" className="journal-marks" aria-hidden="true" hidden></div>
                 <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
               </div>
-              {/* 모바일에서 서랍을 열고 쓰는 동안에는 지운 별자리 알림이 여기에 뜬다 */}
-              <div id="cleanup-notice-paper" role="status"></div>
               <footer className="actions">
                 <button id="sample" type="button">예시 보기</button>
                 <button id="clear" type="button" className="danger">
@@ -54,6 +55,8 @@ export default function Observatory() {
                 </button>
                 <span id="char-count" className="char-count" aria-live="polite"></span>
               </footer>
+              {/* 모바일에서 서랍을 열고 쓰는 동안에는 지운 별자리 알림이 여기에 뜬다. 맨 아래에 있어야 키보드 바로 위에 붙는다 */}
+              <div id="cleanup-notice-paper" role="status"></div>
               {/* 되돌릴 수 없는 동작 앞에서 한 번 묻는다. 문구는 lib/main.ts의 CONFIRMS에서 채운다 */}
               <dialog id="confirm-dialog" className="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
                 <form method="dialog">
@@ -76,6 +79,7 @@ export default function Observatory() {
                   </div>
                 </form>
               </dialog>
+              {/* 모바일에서는 lib/ui/layout.ts가 이 패널을 밤하늘 쪽 #panel-pop으로 옮긴다 */}
               {/* 조종 패널: 열쇠 꽂기 → 유리 덮개 열기 → 스위치 조작 */}
               <div className="control-box" id="panel" data-state="locked">
                 <span className="screw" aria-hidden="true"></span><span className="screw" aria-hidden="true"></span>
@@ -215,7 +219,12 @@ export default function Observatory() {
               <button id="clist-btn" type="button" className="sky-btn" aria-label="별자리 목록" aria-expanded="false" aria-controls="clist">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12l3.5-6 4 3L13 3.5" /><circle cx="3" cy="12" r="1.3" /><circle cx="6.5" cy="6" r="1.3" /><circle cx="10.5" cy="9" r="1.3" /><circle cx="13" cy="3.5" r="1.3" /></svg>
               </button>
+              {/* 모바일: 조종 패널을 연다 */}
+              <button id="panel-btn" type="button" className="sky-btn panel-btn" aria-label="조종 패널" aria-haspopup="dialog">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12M2 11h12" /><circle cx="10.5" cy="5" r="2" /><circle cx="5.5" cy="11" r="2" /></svg>
+              </button>
             </div>
+            <dialog id="panel-pop" className="panel-pop" aria-label="조종 패널"></dialog>
             <section id="clist" className="clist" aria-labelledby="clist-title" hidden>
               <header>
                 <h2 id="clist-title">별자리</h2>

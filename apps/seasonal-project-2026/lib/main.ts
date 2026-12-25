@@ -20,7 +20,7 @@ import { decideSync, type Snapshot } from './model/syncDecision';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
 import { createDetail } from './ui/detail';
-import { initDrawer, initFullscreen, initResizeHandle } from './ui/layout';
+import { initDrawer, initFullscreen, initPanelPlace, initResizeHandle } from './ui/layout';
 import { bindSwitch, initPanel } from './ui/panel';
 import { createStats } from './ui/stats';
 import { initTargetLabel } from './ui/targetLabel';
@@ -240,7 +240,7 @@ export function startApp() {
   initLegend(sky);
   initResizeHandle($('.layout'), $('#resize-handle'));
   const drawer = initDrawer({
-    paper: $('#paper'), body: $('#paper-body'), handle: $('#drawer-handle'), scrim: $('#drawer-scrim'),
+    paper: $('#paper'), body: $('#paper-body'), handle: $('#drawer-handle'), closeButton: $('#drawer-close'), scrim: $('#drawer-scrim'),
     onToggle: (open) => cleanupNotice.place(open),
   });
   // 빈 하늘 문구를 누르면 일지에 바로 쓰게 한다(모바일은 서랍부터 연다)
@@ -249,6 +249,7 @@ export function startApp() {
     input.focus();
   });
 
+  initPanelPlace($('#panel'), $('#paper-body'), $<HTMLDialogElement>('#panel-pop'), $('#panel-btn'));
   const targetInput = $<HTMLInputElement>('#year-input');
   initPanel({
     box: $('#panel'),
@@ -268,7 +269,7 @@ export function startApp() {
     const target = event.target as Element;
     if (target.matches('.legend, .sky-tools')) pick(null);
   });
-  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
+  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen) return;
     if (drawer.isOpen) drawer.close();
