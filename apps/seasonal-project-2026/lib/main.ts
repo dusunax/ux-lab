@@ -4,13 +4,16 @@ import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
 import { connectLlmEngine } from './analysis/engines/llm';
 import { rulesEngine } from './analysis/engines/rules';
-import type { Graph } from './analysis/types';
+import type { AnalyzeStatus, Graph } from './analysis/types';
 import { $ } from './dom';
 import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
 import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
+import { initJournalMarks } from './ui/journalMarks';
+import { initCleanupNotice } from './ui/cleanupNotice';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
+import { restoreText } from './model/restoreText';
 import { type ConstellationRecord, readConstellations } from './model/constellations';
 import { clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markUnsynced, saveUsername } from './model/remoteStore';
 import { decideSync, type Snapshot } from './model/syncDecision';
@@ -24,6 +27,7 @@ import { initTargetLabel } from './ui/targetLabel';
 
 const MAX_CHARS = 10000; // textarea의 maxLength와 같다
 const DEBOUNCE_MS = 260;
+const CLEANUP_DELAY_MS = 500; // 입력이 멈추고 이만큼 지나면 별자리를 지운다. 고쳐 쓰는 중이었어도 그 말을 다시 쓰면 돌아온다
 const SIGN_OUT_TIMEOUT_MS = 10000;
 
 const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
@@ -76,6 +80,11 @@ export function startApp() {
   let applyingRemote = false; // 저장소 값을 화면에 옮기는 중에는 못 올린 변경으로 세지 않는다
   let lastText: string | null = null;
   let lastRecords: string | null = null;
+  let engineChecked = false; // AI 엔진이 있는지 확인했다
+  let lastStatus: AnalyzeStatus | null = null;
+  let quiet = true; // 입력이 멈춰 있다
+  let settled: { text: string; graph: Graph } | null = null; // 입력이 멈췄을 때의 글과 별. 다음에 멈췄을 때와 견준다
+  let quietTimer: ReturnType<typeof setTimeout> | undefined;
   let leaving = false; // 로그아웃해 브라우저 값을 지운 뒤에는 다시 저장하지 않는다
   if (alreadyStarted()) return;
 
@@ -124,9 +133,55 @@ export function startApp() {
       cnames.graphChanged();
       renderStats(graph, status);
       clist.refresh();
+      lastStatus = status;
+      cleanUpConstellations();
     },
   });
   const renderStats = createStats({ onPick: pick, hasDeep: () => analyzer.hasDeep });
+
+  // 글을 고쳐 중심별이 사라지면 그 별자리를 지우고 알린다. 되돌리면 사라진 글도 되살린다.
+  // 알림이 떠 있는 동안 그 말을 다시 써도 별자리가 돌아온다
+  const journalMarks = initJournalMarks(input);
+  const cleanupNotice = initCleanupNotice((undone) => {
+    commitInput();
+    cnames.restore(undone.map(({ record }) => record));
+    const { text, marks } = restoreText(input.value, undone);
+    if (text === input.value || text.length > MAX_CHARS) return;
+    input.value = text;
+    refresh();
+    waitForQuiet();
+    journalMarks.show(marks);
+  });
+  function cleanUpConstellations() {
+    if (!quiet) return; // 쓰는 중에 잠깐 뜬 별로 되살리지 않는다
+    const present = new Set(latest.nodes.map((n) => n.id));
+    const back = cleanupNotice.takeBack(present);
+    if (back.length) cnames.restore(back);
+    // AI 엔진만 찾는 별도 있으므로, 그 엔진이 있으면 모든 문장을 다듬은 뒤에 본다
+    if (!engineChecked || !lastStatus || (analyzer.hasDeep && lastStatus.refined < lastStatus.total)) return;
+    const before = settled;
+    settled = { text: input.value, graph: latest };
+    if (!before || before.text === input.value) return;
+    const was = new Map(before.graph.nodes.map((n) => [n.id, n]));
+    const gone = records.filter((r) => was.has(r.anchor) && !present.has(r.anchor));
+    if (!gone.length) return;
+    const edit = { before: before.text, after: input.value, count: gone.length };
+    cnames.removeMany(gone);
+    cleanupNotice.add(gone.map((record) => ({
+      record, edit, sentences: [...was.get(record.anchor)!.sentences].map((i) => before.graph.sentences[i]),
+    })));
+  }
+  function waitForQuiet() {
+    holdCleanup();
+    quietTimer = setTimeout(() => {
+      quiet = true;
+      cleanUpConstellations();
+    }, CLEANUP_DELAY_MS);
+  }
+  function holdCleanup() {
+    clearTimeout(quietTimer);
+    quiet = false;
+  }
 
   function renderCount() {
     const count = input.value.length; // maxLength와 같은 기준(UTF-16)으로 센다
@@ -147,6 +202,8 @@ export function startApp() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   input.addEventListener('input', () => {
     renderCount();
+    journalMarks.hide();
+    waitForQuiet();
     clearTimeout(timer);
     timer = setTimeout(commitInput, DEBOUNCE_MS);
   });
@@ -162,8 +219,10 @@ export function startApp() {
   const confirmThen = createConfirm();
   function replaceText(text: string) {
     input.value = text;
+    journalMarks.hide();
     if (!text) pick(null);
     refresh();
+    waitForQuiet();
     input.focus();
   }
   $('#sample').addEventListener('click', (event) => {
@@ -180,7 +239,10 @@ export function startApp() {
 
   initLegend(sky);
   initResizeHandle($('.layout'), $('#resize-handle'));
-  const drawer = initDrawer({ paper: $('#paper'), body: $('#paper-body'), handle: $('#drawer-handle'), scrim: $('#drawer-scrim') });
+  const drawer = initDrawer({
+    paper: $('#paper'), body: $('#paper-body'), handle: $('#drawer-handle'), scrim: $('#drawer-scrim'),
+    onToggle: (open) => cleanupNotice.place(open),
+  });
   // 빈 하늘 문구를 누르면 일지에 바로 쓰게 한다(모바일은 서랍부터 연다)
   $('.empty-text').addEventListener('click', () => {
     drawer.open();
@@ -277,6 +339,7 @@ export function startApp() {
   async function removeAccount(synced: boolean) {
     const layout = $('.layout');
     layout.inert = true;
+    holdCleanup();
     account.notify(ACCOUNT_MESSAGES.deleting);
     const result = accountId ? await deleteAccount(accountId) : 'signed-out';
     if (result !== 'deleted') {
@@ -309,6 +372,7 @@ export function startApp() {
   // 저장을 마친 뒤에만 로그아웃하고, 로그아웃이 확인된 뒤에만 브라우저의 글을 지운다. 알릴 말이 있으면 돌려준다
   async function leave(): Promise<string | null> {
     commitInput();
+    holdCleanup(); // 저장을 마치는 동안 별자리를 바꾸지 않는다
     const synced = Boolean(remote);
     if (remote) {
       if (hasUnsynced()) {
@@ -353,10 +417,17 @@ export function startApp() {
   function applyValues({ text, constellations }: Snapshot) {
     primed = false; // 불러온 별은 새로 뜬 별처럼 울리지 않는다
     applyingRemote = true;
+    // 앞 글에서 지운 별자리를 이 글에 되살리지 않는다
+    holdCleanup();
+    settled = null;
+    cleanupNotice.clear();
+    journalMarks.hide();
     input.value = text.slice(0, MAX_CHARS);
     refresh();
     cnames.replaceAll(constellations);
     applyingRemote = false;
+    quiet = true;
+    cleanUpConstellations();
     primed = true;
   }
 
@@ -418,5 +489,7 @@ export function startApp() {
   // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
   connectLlmEngine().then((engine) => {
     if (engine) analyzer.setDeep(engine);
+    engineChecked = true;
+    cleanUpConstellations();
   });
 }

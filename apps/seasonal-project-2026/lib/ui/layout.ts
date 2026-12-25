@@ -60,6 +60,7 @@ interface DrawerParts {
   body: HTMLElement;
   handle: HTMLElement;
   scrim: HTMLElement;
+  onToggle: (open: boolean) => void; // 모바일에서 서랍이 열리거나 닫혔다
 }
 
 export interface Drawer {
@@ -69,7 +70,7 @@ export interface Drawer {
   readonly isOpen: boolean;
 }
 
-export function initDrawer({ paper, body, handle, scrim }: DrawerParts): Drawer {
+export function initDrawer({ paper, body, handle, scrim, onToggle }: DrawerParts): Drawer {
   // 모듈을 불러올 때가 아니라 시작할 때 읽는다(서버 렌더링에는 window가 없다)
   const mobile = window.matchMedia(MOBILE_QUERY);
   let open = false;
@@ -85,6 +86,7 @@ export function initDrawer({ paper, body, handle, scrim }: DrawerParts): Drawer 
     scrim.hidden = !open || !mobile.matches;
     // 접혀 있는 동안에는 화면 밖 내용에 포커스가 가지 않게 한다
     body.inert = mobile.matches && !open;
+    onToggle(open && mobile.matches);
   }
 
   handle.addEventListener('pointerdown', (event) => {
@@ -127,6 +129,14 @@ export function initDrawer({ paper, body, handle, scrim }: DrawerParts): Drawer 
   });
   scrim.addEventListener('click', () => setOpen(false));
   mobile.addEventListener('change', () => setOpen(false));
+  // 휴대폰 키보드는 화면을 줄이지 않고 아래쪽을 덮는다. 덮인 높이만큼 서랍 안을 줄여 알림이 키보드 위에 오게 한다
+  const visible = window.visualViewport;
+  function fitKeyboard() {
+    const covered = visible && visible.scale === 1 ? window.innerHeight - visible.offsetTop - visible.height : 0; // 확대했을 때는 키보드가 아니다
+    paper.style.setProperty('--covered', `${Math.max(0, covered)}px`);
+  }
+  visible?.addEventListener('resize', fitKeyboard);
+  visible?.addEventListener('scroll', fitKeyboard);
   setOpen(false);
   return {
     open: () => setOpen(true),

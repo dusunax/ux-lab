@@ -322,7 +322,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
       .filter((n): n is StarNode => Boolean(n));
   }
 
-  // 같은 별자리 구성원끼리 잇는 선을 별자리 선으로 칠하고, 가운데 별이 하늘에 있는 것만 이름을 띄운다
+  // 같은 별자리 구성원끼리 잇는 선을 별자리 선으로 칠하고, 중심별이 하늘에 있는 것만 이름을 띄운다
   function paintNames() {
     const memberSets = records.map((r) => new Set(r.members));
     edgeEls.forEach((line, key) => {
@@ -349,7 +349,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
 
   const recordOf = (id: string) => records.find((r) => r.id === id);
 
-  // 별자리 이름은 손잡이다: 잡고 끌면 별자리가 통째로 움직이고, 누르기만 하면 가운데 별을 고른다.
+  // 별자리 이름은 손잡이다: 잡고 끌면 별자리가 통째로 움직이고, 누르기만 하면 중심별을 고른다.
   // 고리에 고정된 달 별은 제자리에 둔다
   function bindName(text: SVGTextElement, id: string) {
     text.addEventListener('pointerdown', (event) => {
@@ -488,7 +488,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     render();
   }
 
-  // 가운데 별과 선으로 이어진 별들(가운데 별 포함). 하늘에 없으면 null
+  // 중심별과 선으로 이어진 별들(중심별 포함). 하늘에 없으면 null
   function membersOf(anchor: string): string[] | null {
     return nodes.has(anchor) ? [...neighborsOf(anchor)] : null;
   }

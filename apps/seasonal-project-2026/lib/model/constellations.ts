@@ -11,8 +11,8 @@ export interface ConstellationRecord {
   id: string;
   kind: 'constellation';
   name: string;
-  anchor: string; // 가운데 별 label (Entity 키)
-  members: string[]; // 가운데 별을 포함한 구성원 label. 빈 배열이면 아직 채우지 못한 옛 저장값이다
+  anchor: string; // 중심별 label (Entity 키)
+  members: string[]; // 중심별을 포함한 구성원 label. 빈 배열이면 아직 채우지 못한 옛 저장값이다
   createdAt: string;
 }
 
@@ -30,7 +30,7 @@ function isRecord(value: unknown): value is ConstellationRecord {
     && Array.isArray(r.members) && r.members.every((m) => typeof m === 'string');
 }
 
-// v1 { 가운데 별: 이름 } → v2. 구성원은 그 별이 하늘에 처음 나타날 때 채운다(fillMembers)
+// v1 { 중심별: 이름 } → v2. 구성원은 그 별이 하늘에 처음 나타날 때 채운다(fillMembers)
 function fromV1(map: Record<string, unknown>): ConstellationRecord[] {
   const now = new Date().toISOString();
   return Object.entries(map)
@@ -70,7 +70,7 @@ export function writeConstellations(records: readonly ConstellationRecord[]) {
   store(STORAGE_KEYS.constellations, JSON.stringify(data));
 }
 
-// 구성원을 아직 모르는 별자리(옛 저장값)를, 가운데 별이 하늘에 있으면 그 이웃으로 채운다. 바뀐 게 있으면 true
+// 구성원을 아직 모르는 별자리(옛 저장값)를, 중심별이 하늘에 있으면 그 이웃으로 채운다. 바뀐 게 있으면 true
 export function fillMembers(records: ConstellationRecord[], membersOf: (anchor: string) => string[] | null): boolean {
   let changed = false;
   records.forEach((r) => {
