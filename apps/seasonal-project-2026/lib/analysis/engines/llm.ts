@@ -1,5 +1,5 @@
 // LLM 엔진(클라이언트 쪽). /api/analyze에 문장만 보낸다. 키·모델·프롬프트는 서버에만 있다.
-import type { AiUsage, AnalyzeOptions, Engine } from '../types';
+import type { AiUsage, Engine } from '../types';
 
 const ENDPOINT = '/api/analyze';
 const TIMEOUT_MS = 25000;
@@ -8,12 +8,11 @@ export function createLlmEngine(): Engine {
   return {
     id: 'llm',
     name: 'AI',
-    async analyze(sentences: string[], { signal }: AnalyzeOptions = {}): Promise<unknown> {
+    async analyze(sentences: string[]): Promise<unknown> {
       if (sentences.length === 0) return [];
-      const timeout = AbortSignal.timeout(TIMEOUT_MS);
       const response = await fetch(ENDPOINT, {
         method: 'POST',
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sentences }),
       });

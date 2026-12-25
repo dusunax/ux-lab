@@ -53,15 +53,11 @@ export interface Graph {
   sentences: string[];
 }
 
-export interface AnalyzeOptions {
-  signal?: AbortSignal;
-}
-
 // 엔진 응답은 믿지 않고 normalizeMentions로 다듬으므로 unknown으로 받는다
 export interface Engine {
   id: string;
   name: string;
-  analyze(sentences: string[], options?: AnalyzeOptions): unknown;
+  analyze(sentences: string[]): unknown;
 }
 
 export interface AnalyzeStatus {
