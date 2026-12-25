@@ -19,7 +19,7 @@
 | `lib/analysis/types.ts` · `graph.ts` | 엔진 계약(`{ label, type, surface, role }`)과 응답 검증. 별·선·관계는 여기서 만든다 |
 | `lib/analysis/analyzer.ts` | 규칙 결과와 LLM 결과를 문장 단위로 합치는 분석기. `setDeep()`으로 LLM 엔진을 나중에 붙인다 |
 | `lib/analysis/engines/llm.ts` | 클라이언트 쪽 엔진. 같은 사이트의 `/api/analyze`에 문장만 보낸다 |
-| `app/api/analyze/route.ts` | 서버 프록시. `GET`은 사용 가능 여부만, `POST`는 문장을 받아 결과를 돌려준다. 둘 다 로그인한 사용자만 쓴다 |
+| `app/api/analyze/route.ts` | 서버 프록시. `GET`은 사용 가능 여부와 오늘 사용량을, `POST`는 문장을 받아 결과를 돌려준다. 둘 다 로그인한 사용자만 쓴다 |
 | `lib/server/aiUsage.ts` | 사용자별 하루 한도와 하루 합계 기록([저장 구조](#저장-구조)) |
 | `app/api/analyze/llm.ts` | 서버 전용 OpenRouter 호출. 키·모델·프롬프트가 여기에만 있다 |
 | `.env.example` | `OPENROUTER_API_KEY`, `LLM_MODEL` 자리 |

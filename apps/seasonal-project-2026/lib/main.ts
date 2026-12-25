@@ -2,7 +2,7 @@
 import { signIn, signOut } from 'next-auth/react';
 import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
-import { connectLlmEngine } from './analysis/engines/llm';
+import { createLlmEngine, loadAiStatus } from './analysis/engines/llm';
 import { rulesEngine } from './analysis/engines/rules';
 import type { AnalyzeStatus, Graph } from './analysis/types';
 import { $ } from './dom';
@@ -312,6 +312,9 @@ export function startApp() {
     if (!(await connectAccount())) account.notify(ACCOUNT_MESSAGES.loadFailed);
   };
   const account = initAccount({
+    async onOpen() {
+      if (analyzer.hasDeep) account.showUsage((await loadAiStatus()).usage);
+    },
     async onSignIn() {
       commitInput();
       try {
@@ -516,8 +519,9 @@ export function startApp() {
   }
 
   // 서버에 LLM 키와 모델이 있을 때만 AI 엔진을 붙인다
-  connectLlmEngine().then((engine) => {
-    if (engine) analyzer.setDeep(engine);
+  loadAiStatus().then(({ enabled, usage }) => {
+    if (enabled) analyzer.setDeep(createLlmEngine());
+    account.showUsage(usage);
     engineChecked = true;
     cleanUpConstellations();
   });

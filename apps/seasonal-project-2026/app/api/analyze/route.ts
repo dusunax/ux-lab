@@ -1,6 +1,6 @@
 // 분석 프록시: 브라우저는 문장만 보내고, 키를 쓰는 호출은 여기서만 한다.
 import { NextResponse } from 'next/server';
-import { logAiCall, reserveSentences } from '../../../lib/server/aiUsage';
+import { loadUsage, logAiCall, reserveSentences } from '../../../lib/server/aiUsage';
 import { accountsEnabled, SIGN_IN_REQUIRED, sessionUser } from '../../../lib/server/auth';
 import { analyzeWithLlm, llmConfig } from './llm';
 
@@ -15,9 +15,16 @@ const validSentences = (value: unknown): value is string[] => Array.isArray(valu
 // 사용자마다 하루 한도를 세므로 로그인도 설정돼 있어야 한다
 const aiEnabled = () => llmConfig().enabled && accountsEnabled();
 
-// 클라이언트가 AI 엔진을 붙일지 묻는다. 로그인한 사용자만 쓴다. 키·모델 이름은 돌려주지 않는다.
+// 클라이언트가 AI 엔진을 붙일지와 오늘 사용량을 묻는다. 로그인한 사용자만 쓴다. 키·모델 이름은 돌려주지 않는다.
 export async function GET() {
-  return NextResponse.json({ enabled: aiEnabled() && (await sessionUser()) !== null });
+  const user = aiEnabled() ? await sessionUser() : null;
+  if (!user) return NextResponse.json({ enabled: false });
+  try {
+    return NextResponse.json({ enabled: true, usage: await loadUsage(user) });
+  } catch (error) {
+    console.error('Neo4j에서 AI 사용량을 읽지 못했다.', error);
+    return NextResponse.json({ enabled: true });
+  }
 }
 
 // POST { sentences } → { mentions }. 하루 한도를 넘어 AI에 보내지 않은 문장의 자리는 null이다

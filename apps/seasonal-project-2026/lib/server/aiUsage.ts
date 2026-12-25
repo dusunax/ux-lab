@@ -2,8 +2,9 @@
 //   (:User {aiDate, aiSentences})  오늘 보낸 문장 수. 한도를 지키는 데만 쓰고 지난 날짜는 남기지 않는다
 //   (:AiLog {date, users, limitUsers, requests, failures, sentences, chars, tokens, durationMs})
 //     모든 사용자의 하루 합계. 사용자를 알 수 있는 값은 적지 않고, 어떤 노드와도 잇지 않는다
-import { write } from './neo4j';
-import { lockUser, type SessionUser } from './userStore';
+import type { AiUsage } from '../analysis/types';
+import { read, write } from './neo4j';
+import { lockUser, OWN_USER, type SessionUser } from './userStore';
 
 const DAILY_SENTENCES = 500;
 
@@ -48,6 +49,15 @@ export async function reserveSentences(user: SessionUser, wanted: number): Promi
     }
     return { ...quota, date };
   });
+}
+
+// 계정 팝업에 보여 줄 오늘 사용량
+export async function loadUsage({ id, since }: SessionUser): Promise<AiUsage> {
+  const result = await read((tx) => tx.run(
+    `${OWN_USER} AND u.aiDate = $today RETURN u.aiSentences AS used`,
+    { userId: id, since, today: koreaDate() },
+  ));
+  return { used: result.records[0]?.get('used') ?? 0, limit: DAILY_SENTENCES };
 }
 
 export interface AiCall {

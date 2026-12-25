@@ -70,3 +70,9 @@ export interface AnalyzeStatus {
   total: number;
   pending: boolean;
 }
+
+// 오늘 AI에 보낸 문장 수와 하루 한도
+export interface AiUsage {
+  used: number;
+  limit: number;
+}
