@@ -109,8 +109,8 @@ body.red-light { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(-38deg) br
 .layout.resizing .resize-handle::before { height: 72px; background: var(--accent); }
 .resize-handle:focus-visible { outline: none; }
 
-/* 모바일 서랍 손잡이·뒤 가림막은 데스크톱에서 숨긴다 */
-.drawer-handle, .drawer-scrim { display: none; }
+/* 모바일에서만 쓰는 것들 */
+.drawer-handle, .drawer-close, .drawer-scrim, .sky-btn.panel-btn { display: none; }
 
 .eyebrow {
   display: flex;
@@ -875,7 +875,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
     right: 0;
     bottom: 0;
     z-index: 20;
-    height: 86dvh;
+    height: calc(100dvh - 3.5rem); /* 위에 남긴 밤하늘을 눌러도 닫힌다 */
     padding: 0 1.25rem max(1.25rem, calc(var(--covered, 0px) + 0.6rem));
     border-right: 0;
     border-top: 1px solid rgba(228, 217, 200, 0.12);
@@ -906,6 +906,23 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .grabber { width: 40px; height: 4px; border-radius: 2px; background: rgba(228, 217, 200, 0.35); }
   .drawer-title { font: 400 1.05rem var(--font-title); letter-spacing: 0.04em; }
 
+  .drawer-close {
+    position: absolute;
+    top: 10px;
+    right: 0.6rem;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+  }
+  .drawer-close:hover { background: none; color: var(--ink); }
+  .drawer-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .paper.open .drawer-close { display: grid; }
+  .eyebrow { display: none; } /* 서랍 제목과 겹친다 */
+
   .drawer-scrim {
     display: block;
     position: fixed;
@@ -924,6 +941,19 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); transition: bottom 0.25s ease; }
   /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */
   .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
+  .sky-btn.panel-btn { display: grid; }
+  /* 화면 폭에 맞춰 패널을 줄이려고(panel.css의 @container) 폭을 다 쓰고, 패널 밖은 눌러서 닫히게 비워 둔다 */
+  .panel-pop {
+    width: calc(100vw - 2rem); /* 자리는 팝업 기본값인 화면 한가운데 */
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+  .panel-pop::backdrop { background: rgba(3, 4, 8, 0.4); }
+  .panel-pop .control-box { width: fit-content; margin-inline: auto; pointer-events: auto; }
   .clist { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); max-height: calc(100% - 64px - 11rem); }
   .cleanup-notice { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); }
   .sky-wrap:has(.detail:not([hidden])) #cleanup-notice { display: none; }

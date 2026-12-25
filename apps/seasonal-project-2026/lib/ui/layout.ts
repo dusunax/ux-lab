@@ -59,6 +59,7 @@ interface DrawerParts {
   paper: HTMLElement;
   body: HTMLElement;
   handle: HTMLElement;
+  closeButton: HTMLElement;
   scrim: HTMLElement;
   onToggle: (open: boolean) => void; // 모바일에서 서랍이 열리거나 닫혔다
 }
@@ -70,7 +71,7 @@ export interface Drawer {
   readonly isOpen: boolean;
 }
 
-export function initDrawer({ paper, body, handle, scrim, onToggle }: DrawerParts): Drawer {
+export function initDrawer({ paper, body, handle, closeButton, scrim, onToggle }: DrawerParts): Drawer {
   // 모듈을 불러올 때가 아니라 시작할 때 읽는다(서버 렌더링에는 window가 없다)
   const mobile = window.matchMedia(MOBILE_QUERY);
   let open = false;
@@ -128,6 +129,10 @@ export function initDrawer({ paper, body, handle, scrim, onToggle }: DrawerParts
     if (event.detail === 0) setOpen(!open);
   });
   scrim.addEventListener('click', () => setOpen(false));
+  closeButton.addEventListener('click', () => {
+    setOpen(false);
+    handle.focus(); // 닫기 버튼은 서랍과 함께 사라진다
+  });
   mobile.addEventListener('change', () => setOpen(false));
   // 휴대폰 키보드는 화면을 줄이지 않고 아래쪽을 덮는다. 덮인 높이만큼 서랍 안을 줄여 알림이 키보드 위에 오게 한다
   const visible = window.visualViewport;
@@ -145,6 +150,17 @@ export function initDrawer({ paper, body, handle, scrim, onToggle }: DrawerParts
       return open && mobile.matches;
     },
   };
+}
+
+// 조종 패널은 데스크톱에서는 일지 아래에, 모바일에서는 밤하늘 쪽 팝업에 둔다. 요소를 그대로 옮겨 스위치 상태를 지킨다.
+export function initPanelPlace(panel: HTMLElement, body: HTMLElement, popup: HTMLElement) {
+  const mobile = window.matchMedia(MOBILE_QUERY);
+  function place() {
+    popup.hidePopover();
+    (mobile.matches ? popup : body).append(panel);
+  }
+  mobile.addEventListener('change', place);
+  place();
 }
 
 // 밤하늘 영역만 전체 화면으로 띄운다. 버튼을 다시 누르거나 Esc를 누르면 돌아온다.
