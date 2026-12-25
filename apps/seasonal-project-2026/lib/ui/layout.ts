@@ -129,6 +129,14 @@ export function initDrawer({ paper, body, handle, scrim, onToggle }: DrawerParts
   });
   scrim.addEventListener('click', () => setOpen(false));
   mobile.addEventListener('change', () => setOpen(false));
+  // 휴대폰 키보드는 화면을 줄이지 않고 아래쪽을 덮는다. 덮인 높이만큼 서랍 안을 줄여 알림이 키보드 위에 오게 한다
+  const visible = window.visualViewport;
+  function fitKeyboard() {
+    const covered = visible && visible.scale === 1 ? window.innerHeight - visible.offsetTop - visible.height : 0; // 확대했을 때는 키보드가 아니다
+    paper.style.setProperty('--covered', `${Math.max(0, covered)}px`);
+  }
+  visible?.addEventListener('resize', fitKeyboard);
+  visible?.addEventListener('scroll', fitKeyboard);
   setOpen(false);
   return {
     open: () => setOpen(true),

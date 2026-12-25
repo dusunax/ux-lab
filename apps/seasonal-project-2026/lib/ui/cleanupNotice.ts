@@ -22,8 +22,9 @@ export function cleanupMessage(count: number): string {
 export function initCleanupNotice(onUndo: (removed: Removed[]) => void) {
   let inPaper = false;
   const holder = () => $(inPaper ? '#cleanup-notice-paper' : '#cleanup-notice');
-  // 누른 버튼이 사라진 뒤 포커스를 옮길 곳. 서랍이 열려 있으면 목록 버튼은 가려져 있다
-  const nearby = () => $(inPaper ? '#journal' : '#clist-btn');
+  // 누른 버튼이 사라진 뒤 포커스를 옮길 곳. 서랍이 열려 있으면 목록 버튼은 가려져 있다.
+  // 입력창에 바로 주면 휴대폰 키보드가 올라와 되돌린 글을 가리므로, 입력창을 감싼 칸에 준다
+  const nearby = () => $(inPaper ? '.journal' : '#clist-btn');
   const rows = new Map<string, { item: Removed; row: HTMLLIElement }>();
   const button = (text: string, onClick: () => void, className = '') => {
     const element = create('button', { text, className });

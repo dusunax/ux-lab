@@ -37,7 +37,7 @@ export default function Observatory() {
                 <p className="hint">같은 문장에 나온 말끼리 선으로 이어져요.<br /><code>#태그</code>로 별을 직접 띄울 수 있어요.</p>
               </header>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
-              <div className="journal">
+              <div className="journal" role="group" aria-label="올해 회고" tabIndex={-1}>
                 {/* 되돌린 글의 배경색(lib/ui/journalMarks.ts) */}
                 <div id="journal-marks" className="journal-marks" aria-hidden="true" hidden></div>
                 <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>

@@ -154,7 +154,7 @@ h1 {
   border-radius: 3px;
 }
 
-.journal { position: relative; display: flex; flex: 1; min-height: 0; }
+.journal { position: relative; display: flex; flex: 1; min-height: 0; outline: none; }
 textarea {
   position: relative; /* 배경색 층 위에 놓는다 */
   flex: 1;
@@ -876,7 +876,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
     bottom: 0;
     z-index: 20;
     height: 86dvh;
-    padding: 0 1.25rem 1.25rem;
+    padding: 0 1.25rem max(1.25rem, calc(var(--covered, 0px) + 0.6rem));
     border-right: 0;
     border-top: 1px solid rgba(228, 217, 200, 0.12);
     border-radius: 18px 18px 0 0;
@@ -930,6 +930,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   /* 알림이 들어오면 낮은 화면에서는 내용이 넘친다. 서랍 안을 스크롤하고, 알림은 아래쪽에 붙여 버튼이 늘 보이게 한다 */
   .paper-body { overflow-y: auto; margin: -0.6rem -1.25rem 0; padding: 0.6rem 1.25rem 0; } /* 여백은 램프 빛과 포커스 테두리가 잘리지 않을 만큼 */
   .paper-body > * { flex-shrink: 0; }
+  .paper-body:has(.cleanup-notice) { scroll-padding-bottom: 10.5rem; } /* 아래에 붙은 알림이 쓰는 줄을 가리지 않게 한다 */
   #cleanup-notice-paper { position: sticky; bottom: 0; z-index: 1; }
   #cleanup-notice-paper:empty { display: none; }
   #cleanup-notice-paper .cleanup-notice { position: static; width: auto; background: rgb(8, 10, 20); }
