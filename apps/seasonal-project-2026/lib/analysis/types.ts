@@ -53,15 +53,11 @@ export interface Graph {
   sentences: string[];
 }
 
-export interface AnalyzeOptions {
-  signal?: AbortSignal;
-}
-
 // 엔진 응답은 믿지 않고 normalizeMentions로 다듬으므로 unknown으로 받는다
 export interface Engine {
   id: string;
   name: string;
-  analyze(sentences: string[], options?: AnalyzeOptions): unknown;
+  analyze(sentences: string[]): unknown;
 }
 
 export interface AnalyzeStatus {
@@ -69,4 +65,10 @@ export interface AnalyzeStatus {
   refined: number;
   total: number;
   pending: boolean;
+}
+
+// 오늘 AI에 보낸 문장 수와 하루 한도
+export interface AiUsage {
+  used: number;
+  limit: number;
 }

@@ -1,4 +1,5 @@
 // 로그인 버튼과 팝업, 그리고 계정과 브라우저의 글이 다를 때 무엇을 남길지 묻는 창.
+import type { AiUsage } from '../analysis/types';
 import { $ } from '../dom';
 import { normalizeUsername } from '../model/username';
 
@@ -7,6 +8,7 @@ export type Keep = 'account' | 'browser';
 type SavedAt = Record<Keep, string | null | undefined>;
 
 interface AccountOptions {
+  onOpen: () => void;
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onDelete: () => void;
@@ -20,7 +22,12 @@ function formatTime(iso: string | null | undefined): string {
     : date.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 }
 
-export function initAccount({ onSignIn, onSignOut, onDelete, onRename }: AccountOptions) {
+// 다 쓰기 전에는 100%로, 쓴 뒤에는 0%로 보이지 않게 한다
+export function usagePercent({ used, limit }: AiUsage): number {
+  return used > 0 ? Math.max(1, Math.floor((used / limit) * 100)) : 0;
+}
+
+export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onRename }: AccountOptions) {
   const openButton = $<HTMLButtonElement>('#account-btn');
   const popup = $('#account');
   const title = $('#account-title');
@@ -99,6 +106,7 @@ export function initAccount({ onSignIn, onSignOut, onDelete, onRename }: Account
   // toggle은 조금 늦게 와서, 열자마자 누른 Esc를 놓치지 않게 beforetoggle로 적는다
   popup.addEventListener('beforetoggle', (event) => {
     popupOpen = (event as ToggleEvent).newState === 'open';
+    if (popupOpen) onOpen();
   });
   popup.addEventListener('toggle', () => {
     // 고치다가 팝업을 닫으면 그만둔 것으로 본다. 저장하는 중이면 결과를 보고 정한다
@@ -139,6 +147,14 @@ export function initAccount({ onSignIn, onSignOut, onDelete, onRename }: Account
       signedOut.hidden = state !== 'signed-out';
       signedIn.hidden = state !== 'signed-in';
       deleteButton.hidden = state !== 'signed-in';
+    },
+    // 사용량을 읽지 못했으면 앞서 보여 준 값을 그대로 둔다
+    showUsage(usage: AiUsage | undefined) {
+      if (!usage) return;
+      const percent = usagePercent(usage);
+      $('#ai-usage').hidden = false;
+      $('#ai-usage-ring').style.strokeDasharray = `${percent} 100`;
+      $('#ai-usage-title').textContent = percent < 100 ? `오늘 AI 분석: ${percent}%` : '오늘 AI 분석을 다 썼어요';
     },
     notify(text: string) {
       message.textContent = text;

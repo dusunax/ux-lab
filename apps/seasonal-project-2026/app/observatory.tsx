@@ -194,6 +194,16 @@ export default function Observatory() {
                 </button>
               </div>
               <div id="signed-in" hidden>
+                <div id="ai-usage" className="ai-usage" hidden>
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="8" />
+                    <circle id="ai-usage-ring" cx="10" cy="10" r="8" pathLength={100} />
+                  </svg>
+                  <p>
+                    <b id="ai-usage-title"></b>
+                    <span>한국 시간 밤 12시에 초기화돼요</span>
+                  </p>
+                </div>
                 <p className="account-note">로그아웃해도 글은 계정에 남아요.</p>
                 <button id="sign-out" type="button" className="ghost">로그아웃</button>
               </div>

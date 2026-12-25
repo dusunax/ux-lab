@@ -37,11 +37,11 @@ function parseResponse(content: string, count: number): LlmMention[][] {
   return result;
 }
 
-export async function analyzeWithLlm(sentences: string[], signal: AbortSignal): Promise<LlmMention[][]> {
+export async function analyzeWithLlm(sentences: string[]): Promise<{ mentions: LlmMention[][]; tokens: number }> {
   const { apiKey, model } = llmConfig();
   const response = await fetch(OPENROUTER_URL, {
     method: 'POST',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
@@ -57,5 +57,5 @@ export async function analyzeWithLlm(sentences: string[], signal: AbortSignal): 
   const data = await response.json();
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== 'string') throw new Error('LLM 응답에 내용이 없다.');
-  return parseResponse(content, sentences.length);
+  return { mentions: parseResponse(content, sentences.length), tokens: data.usage?.total_tokens ?? 0 };
 }

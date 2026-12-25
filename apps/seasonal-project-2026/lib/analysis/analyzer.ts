@@ -30,7 +30,7 @@ export function createAnalyzer({
   let deep = initialDeep;
   let text = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let controller: AbortController | null = null;
+  let reading = false; // 깊은 엔진의 답을 기다리는 중
 
   function compose(sentences: string[]) {
     const fastMentions = normalizeMentions(fast.analyze(sentences), sentences);
@@ -39,10 +39,10 @@ export function createAnalyzer({
     return { graph: buildGraph(sentences, mentions), refined, total: sentences.length };
   }
 
-  function emit(pending: boolean) {
+  function emit() {
     const { graph, refined, total } = compose(splitSentences(text));
     const engine = refined > 0 && deep ? deep.id : fast.id;
-    onResult(graph, { engine, refined, total, pending });
+    onResult(graph, { engine, refined, total, pending: reading });
   }
 
   function remember(sentence: string, mentions: Mention[]) {
@@ -55,19 +55,24 @@ export function createAnalyzer({
   async function refine() {
     const engine = deep;
     const missing = [...new Set(splitSentences(text).filter((s) => !deepCache.has(s)))];
-    if (!engine || missing.length === 0) return;
-    controller?.abort();
-    controller = new AbortController();
-    const { signal } = controller;
-    emit(true);
+    // 보낸 문장은 이미 하루 한도에 더해졌다. 답을 버리거나 겹쳐 보내면 한도를 두 번 쓴다
+    if (!engine || reading || missing.length === 0) return;
+    const sentText = text;
+    reading = true;
+    emit();
     try {
-      const raw = await engine.analyze(missing, { signal });
-      normalizeMentions(raw, missing).forEach((mentions, i) => remember(missing[i], mentions));
+      const raw = await engine.analyze(missing);
+      const rows: unknown[] = Array.isArray(raw) ? raw : [];
+      // 하루 한도를 넘어 AI가 읽지 않은 문장은 null로 온다. 규칙 결과를 그대로 둔다
+      normalizeMentions(rows, missing).forEach((mentions, i) => {
+        if (Array.isArray(rows[i])) remember(missing[i], mentions);
+      });
     } catch (error) {
-      if (signal.aborted) return;
       onError(`${engine.name} 분석 실패, 규칙 결과를 유지한다:`, error);
     }
-    if (!signal.aborted) emit(false);
+    reading = false;
+    emit();
+    if (text !== sentText) schedule(); // 기다리는 동안 바뀐 글
   }
 
   function schedule() {
@@ -78,8 +83,7 @@ export function createAnalyzer({
   return {
     update(next) {
       text = next;
-      controller?.abort();
-      emit(false);
+      emit();
       schedule();
     },
     refine,

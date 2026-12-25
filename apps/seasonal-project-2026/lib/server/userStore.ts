@@ -11,7 +11,7 @@ export interface SessionUser {
 
 // 이 세션이 쓸 수 있는 사용자. 삭제한 뒤 다시 가입한 계정에는 삭제 전에 로그인한 세션이 맞지 않는다.
 // createdAt이 없는 사용자는 이 값을 넣기 전에 가입했다
-const OWN_USER = 'MATCH (u:User {id: $userId}) WHERE coalesce(u.createdAt, 0) <= $since';
+export const OWN_USER = 'MATCH (u:User {id: $userId}) WHERE coalesce(u.createdAt, 0) <= $since';
 
 // Google에서 이름을 받지 않아 처음 이름은 계정 id로 만든다. 같은 계정은 늘 같은 이름이라 동시에 만들어도 어긋나지 않는다
 export function defaultUsername(userId: string): string {
