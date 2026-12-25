@@ -1,6 +1,4 @@
-// LLM 엔진(클라이언트 쪽): 같은 사이트의 /api/analyze에 문장만 보낸다.
-// API 키, 모델, 프롬프트는 서버(app/api/analyze)에만 있다. 브라우저 코드와 네트워크 요청 어디에도 키가 나오지 않는다.
-// 규칙 엔진과 같은 계약(../types.ts)을 따르므로 분석기에서 그대로 갈아 끼울 수 있다.
+// LLM 엔진(클라이언트 쪽). /api/analyze에 문장만 보낸다. 키·모델·프롬프트는 서버에만 있다.
 import type { AnalyzeOptions, Engine } from '../types';
 
 const ENDPOINT = '/api/analyze';
@@ -26,7 +24,6 @@ function createLlmEngine(): Engine {
   };
 }
 
-// 서버에 LLM이 설정돼 있으면 엔진을, 아니면 null을 돌려준다.
 export async function connectLlmEngine(): Promise<Engine | null> {
   try {
     const response = await fetch(ENDPOINT);

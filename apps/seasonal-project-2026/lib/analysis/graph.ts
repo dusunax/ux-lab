@@ -6,8 +6,6 @@
 //   at    location(P276)      그 밖의 말·사람 → 장소            경주로 여행을 갔다 → 여행 location 경주
 //   when  pointInTime(P585)   그 밖의 말·사람·장소 → 시간       4월에는 여행을 갔다 → 여행 pointInTime 4월
 //   cause hasCause(P828)      감정 → 그 앞의 이유               댓글이 달려서 뿌듯했다 → 뿌듯함 hasCause 댓글
-//
-// 문장 나누기, 달 고리 위치, 연결 규칙, 별 개수 제한은 엔진과 상관없이 여기서 정한다.
 import {
   MENTION_TYPES, ROLES,
   type Graph, type GraphEdge, type GraphNode, type Mention, type MentionType, type RelationType, type Role,
@@ -42,7 +40,7 @@ export function timeSlot(label: string): number | undefined {
 const isMentionType = (value: unknown): value is MentionType => MENTION_TYPES.includes(value as MentionType);
 const isRole = (value: unknown): value is Role => ROLES.includes(value as Role);
 
-// 엔진이 돌려준 값을 믿지 않고 계약에 맞춰 다듬는다. LLM 응답처럼 형식이 어긋날 수 있는 입력을 위한 관문이다.
+// LLM 응답은 형식이 어긋날 수 있어, 엔진이 돌려준 값을 계약에 맞춰 다듬는다
 export function normalizeMentions(raw: unknown, sentences: string[]): Mention[][] {
   const rows = Array.isArray(raw) ? raw : [];
   return sentences.map((sentence, i) => {
@@ -96,7 +94,6 @@ function addEdge(edges: Edges, a: string, b: string): GraphEdge | null {
   return edge;
 }
 
-// 관계를 단다. 모든 관계는 from → to 방향이 있다.
 function addRelation(edges: Edges, from: string, to: string, type: RelationType) {
   if (from === to) return;
   const key = edgeKey(from, to);
@@ -134,7 +131,7 @@ function linkSentence(ids: string[], nodes: Nodes, edges: Edges) {
   });
 }
 
-// 별이 넘치면 "그 밖의 말"부터 덜 나온 순으로 뺀다
+// MAX_NODES를 넘으면 "그 밖의 말"만 덜 나온 순으로 뺀다. 다른 종류는 빼지 않아 MAX_NODES를 넘을 수 있다
 function limitNodes(nodes: Nodes): GraphNode[] {
   const all = [...nodes.values()];
   const anchored = all.filter((n) => n.type !== 'topic');

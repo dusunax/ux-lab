@@ -1,4 +1,4 @@
-// SVG 위에 직접 만든 힘 기반 레이아웃. 외부 라이브러리 없이 노드 100개 안팎을 다룬다.
+// 외부 라이브러리 없이 SVG로 그리는 힘 기반 레이아웃
 import type { Graph, GraphEdge, GraphNode, RelationType } from '../analysis/types';
 import { drawDialLayer, drawField, monthAngle, svgEl as el, type View } from './backdrop';
 import type { ConstellationRecord } from '../model/constellations';
@@ -31,9 +31,7 @@ const SPIKE_MIN_COUNT = 3;
 const SPIKE_LENGTH = 3.2;
 const TWINKLE_MIN_S = 1.8;
 const TWINKLE_SPREAD_S = 3;
-// 선 위 관계 이름. 고른(또는 가리킨) 별에 닿은 선에만 보인다.
-// 가장 큰 공개 지식그래프인 Wikidata의 속성 이름을 쓴다. 모두 "from 속성 to"로 읽힌다.
-//   participant(P710) · location(P276) · point in time(P585) · has cause(P828)
+// 선 위 관계 이름(Wikidata 속성). 방향은 lib/analysis/graph.ts에 있다
 const RELATION_WORDS: Record<RelationType, string> = {
   with: 'participant', at: 'location', when: 'pointInTime', cause: 'hasCause',
 };
@@ -65,7 +63,6 @@ export interface Constellation {
   update(data: Graph): void;
   settle(): void;
   select(id: string | null): void;
-  // 이름 지은 별자리(구성원 고정)
   setConstellations(records: readonly ConstellationRecord[]): void;
   membersOf(anchor: string): string[] | null;
 }
@@ -83,7 +80,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     names: el('g', { class: 'constellation-names' }, svg),
     nodes: el('g', { class: 'nodes' }, svg),
   };
-  // 이름 지은 별자리와 그 이름 글자(별자리 id → text). 구성원은 이름 지을 때 고정된 별들이다
+  // 이름 지은 별자리와 그 이름 글자(별자리 id → text)
   let records: readonly ConstellationRecord[] = [];
   const nameEls = new Map<string, SVGTextElement>();
   const nodes = new Map<string, StarNode>();
@@ -186,7 +183,6 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     if (!drag.moved && Math.hypot(dx, dy) <= CLICK_TOLERANCE) return;
     drag.moved = true;
     if (drag.group) {
-      // 별자리 별들을 모양 그대로 함께 옮긴다
       drag.group.forEach(({ node, x, y }) => Object.assign(node, { fx: x + dx, fy: y + dy, x: x + dx, y: y + dy }));
     } else if (!drag.node.month) {
       Object.assign(drag.node, { fx: p.x, fy: p.y, x: p.x, y: p.y });
@@ -323,7 +319,6 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     });
   }
 
-  // 하늘에 있는 구성원 별
   function presentMembers(record: ConstellationRecord): StarNode[] {
     return (record.members.length ? record.members : [record.anchor])
       .map((m) => nodes.get(m))

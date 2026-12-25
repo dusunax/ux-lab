@@ -72,7 +72,6 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
     const name = input.value.trim().slice(0, NAME_MAX);
     const existing = byAnchor(current.id);
     if (!name) {
-      // 비워서 지으면 별자리를 지운다
       removeAt(records.indexOf(existing!));
     } else if (existing) {
       existing.name = name; // 이름만 고치고 구성원은 그대로 둔다
@@ -106,7 +105,6 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
   onChange(records);
 
   return {
-    // 고른 별이 바뀔 때마다 그 별자리의 이름 칸을 보여 준다
     showFor(node: GraphNode | null) {
       const changed = node?.id !== current?.id;
       current = node;
@@ -116,13 +114,12 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
     graphChanged() {
       if (fillMembers(records, membersOf)) save();
     },
-    // 다른 저장소(Neo4j)의 값으로 통째로 바꾼다
+    // 계정이나 다른 탭의 값으로 통째로 바꾼다
     replaceAll(next: readonly ConstellationRecord[]) {
       records.splice(0, records.length, ...next.map((r) => ({ ...r, kind: 'constellation' as const })));
       save();
       render();
     },
-    // 중심별이 사라진 별자리들을 지운다
     removeMany(gone: readonly ConstellationRecord[]) {
       gone.forEach((r) => removeAt(records.indexOf(r)));
       save();

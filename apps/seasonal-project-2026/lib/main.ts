@@ -27,7 +27,7 @@ import { initTargetLabel } from './ui/targetLabel';
 
 const MAX_CHARS = 10000; // textarea의 maxLength와 같다
 const DEBOUNCE_MS = 260;
-const CLEANUP_DELAY_MS = 500; // 입력이 멈추고 이만큼 지나면 별자리를 지운다. 고쳐 쓰는 중이었어도 그 말을 다시 쓰면 돌아온다
+const CLEANUP_DELAY_MS = 500; // 입력이 멈춘 뒤 별자리를 지우기까지
 const SIGN_OUT_TIMEOUT_MS = 10000;
 
 const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
@@ -74,7 +74,7 @@ function initLegend(sky: SVGSVGElement) {
 }
 
 export function startApp() {
-  // 원격 저장소. 로그인했을 때만 시작할 때 붙는다
+  // 로그인했을 때만 붙는다
   let remote: ReturnType<typeof createRemoteSync> | null = null;
   let records: readonly ConstellationRecord[] = [];
   let applyingRemote = false; // 저장소 값을 화면에 옮기는 중에는 못 올린 변경으로 세지 않는다
@@ -215,7 +215,6 @@ export function startApp() {
     refresh();
   }
 
-  // 글이 비어 있으면 묻지 않고 바로 한다
   const confirmThen = createConfirm();
   function replaceText(text: string) {
     input.value = text;
@@ -273,8 +272,7 @@ export function startApp() {
   bindSwitch($('#labels'), (on) => sky.classList.toggle('hide-labels', !on));
 
   $('#detail-close').addEventListener('click', () => pick(null));
-  // 밤하늘 위에 겹친 범례·버튼 줄의 빈 곳(칩·버튼 사이 틈)도 밤하늘 배경처럼 눌리면 선택을 푼다.
-  // 폰에서는 범례 줄이 화면 너비를 다 덮어, 위쪽 빈 하늘을 누르면 이 줄에 닿는다
+  // 범례·버튼 줄의 틈을 눌러도 선택을 푼다. 모바일에서는 범례 줄이 위쪽 하늘을 덮는다
   $('.sky-wrap').addEventListener('pointerdown', (event) => {
     const target = event.target as Element;
     if (target.matches('.legend, .sky-tools')) pick(null);
@@ -497,7 +495,7 @@ export function startApp() {
     window.history.replaceState(null, '', window.location.pathname);
   }
 
-  // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
+  // 서버에 LLM 키와 모델이 있을 때만 AI 엔진을 붙인다
   connectLlmEngine().then((engine) => {
     if (engine) analyzer.setDeep(engine);
     engineChecked = true;

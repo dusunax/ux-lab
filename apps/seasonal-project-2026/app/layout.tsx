@@ -4,13 +4,17 @@ import './styles/observatory.css';
 import './styles/panel.css';
 
 export const metadata: Metadata = {
-  title: '관측 일지 | 밤하늘 이어보기',
+  metadataBase: new URL('https://seasonal-project-2026.vercel.app'),
+  title: { default: '관측 일지 | 밤하늘 이어보기', template: '%s | 밤하늘 이어보기' },
   description: '회고 글을 쓰면 말들이 별이 되고, 같은 문장에 나온 말끼리 별자리로 이어져요.',
+  openGraph: { type: 'website', siteName: '밤하늘 이어보기', locale: 'ko_KR' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#05070d',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -27,7 +31,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
-        {/* Vercel Web Analytics. 로컬 dev 서버에서는 방문을 보내지 않는다 */}
         <Analytics />
       </body>
     </html>
