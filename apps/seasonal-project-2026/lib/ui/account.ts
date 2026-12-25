@@ -1,5 +1,5 @@
 // 로그인 버튼과 팝업, 그리고 계정과 브라우저의 글이 다를 때 무엇을 남길지 묻는 창.
-import type { AiUsage } from '../analysis/types';
+import type { AiStatus, AiUsage } from '../analysis/types';
 import { $ } from '../dom';
 import { normalizeUsername } from '../model/username';
 
@@ -12,6 +12,7 @@ interface AccountOptions {
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onDelete: () => void;
+  onToggleAi: (on: boolean) => Promise<void>;
   // 저장한 이름이나 저장하지 못한 이유를 돌려준다. 로그인이 풀렸으면 null이고, 알림은 부른 쪽이 띄운다
   onRename: (username: string) => Promise<{ username: string } | { error: string } | null>;
 }
@@ -27,7 +28,7 @@ export function usagePercent({ used, limit }: AiUsage): number {
   return used > 0 ? Math.max(1, Math.floor((used / limit) * 100)) : 0;
 }
 
-export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onRename }: AccountOptions) {
+export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onToggleAi, onRename }: AccountOptions) {
   const openButton = $<HTMLButtonElement>('#account-btn');
   const popup = $('#account');
   const title = $('#account-title');
@@ -40,6 +41,7 @@ export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onRename }:
   const signInButton = $<HTMLButtonElement>('#sign-in');
   const signOutButton = $<HTMLButtonElement>('#sign-out');
   const deleteButton = $<HTMLButtonElement>('#delete-account');
+  const aiSwitch = $<HTMLInputElement>('#ai-on');
   const signedOut = $('#signed-out');
   const signedIn = $('#signed-in');
   const message = $('#account-message');
@@ -67,6 +69,13 @@ export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onRename }:
   bind(signInButton, onSignIn);
   bind(signOutButton, onSignOut, '로그아웃하는 중이에요');
   deleteButton.addEventListener('click', onDelete);
+  aiSwitch.addEventListener('change', async () => {
+    message.textContent = '';
+    aiSwitch.disabled = true;
+    await onToggleAi(aiSwitch.checked);
+    aiSwitch.disabled = false;
+    if (popupOpen) aiSwitch.focus(); // 잠근 동안 잃은 포커스를 되돌린다
+  });
 
   // 버튼에는 아이콘만 있어 이름을 따로 붙인다. 마우스를 올려도 같은 말이 보인다
   const describe = () => {
@@ -148,13 +157,15 @@ export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onRename }:
       signedIn.hidden = state !== 'signed-in';
       deleteButton.hidden = state !== 'signed-in';
     },
-    // 사용량을 읽지 못했으면 앞서 보여 준 값을 그대로 둔다
-    showUsage(usage: AiUsage | undefined) {
+    showAi({ enabled = false, on = false, usage }: AiStatus) {
+      $('#ai').hidden = !enabled;
+      aiSwitch.checked = on;
+      $('#ai-note').hidden = on;
+      $('#ai-usage').hidden = !on || !usage;
       if (!usage) return;
       const percent = usagePercent(usage);
-      $('#ai-usage').hidden = false;
       $('#ai-usage-ring').style.strokeDasharray = `${percent} 100`;
-      $('#ai-usage-title').textContent = percent < 100 ? `오늘 AI 분석: ${percent}%` : '오늘 AI 분석을 다 썼어요';
+      $('#ai-usage-title').textContent = percent < 100 ? `오늘 사용량: ${percent}%` : '오늘 사용량을 다 썼어요';
     },
     notify(text: string) {
       message.textContent = text;

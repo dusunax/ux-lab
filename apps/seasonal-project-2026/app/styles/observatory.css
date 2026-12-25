@@ -347,11 +347,21 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .account .account-message:empty { display: none; }
 /* 저장하지 못했거나 글을 고르지 않았을 때는 계정에 남는다는 설명이 맞지 않는다 */
 .account-message:not(:empty) ~ #signed-in .account-note { display: none; }
-.ai-usage { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.9rem; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: rgba(228, 217, 200, 0.07); }
+.ai { margin-bottom: 0.9rem; padding: 0.35rem 0.75rem 0.7rem; border-radius: 0.6rem; background: rgba(228, 217, 200, 0.07); }
+.ai[hidden] { display: none; }
+.ai-switch { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-size: 0.84rem; font-weight: 500; color: var(--ink); cursor: pointer; }
+.ai-switch input { appearance: none; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: rgba(228, 217, 200, 0.38); cursor: inherit; transition: background 0.15s; }
+.ai-switch input::before { content: ''; display: block; width: 16px; height: 16px; margin: 3px; border-radius: 50%; background: #12141d; transition: translate 0.15s; }
+.ai-switch input:checked { background: var(--accent); }
+.ai-switch input:checked::before { translate: 16px; }
+.ai-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ai-switch input:disabled { opacity: 0.55; }
+.account .ai p { margin: 0; font-size: 0.78rem; }
+.ai-usage { display: flex; align-items: center; gap: 0.7rem; }
 .ai-usage[hidden] { display: none; }
 .ai-usage svg { flex: none; width: 24px; height: 24px; fill: none; stroke: rgba(228, 217, 200, 0.22); stroke-width: 3; transform: rotate(-90deg); }
 #ai-usage-ring { stroke: var(--accent); stroke-dasharray: 0 100; }
-.account .ai-usage p { margin: 0; line-height: 1.45; }
+.account .ai-usage p { font-size: 0.84rem; line-height: 1.45; }
 .ai-usage b { display: block; font-weight: 500; color: var(--ink); }
 .ai-usage span { font-size: 0.75rem; }
 .account #sign-out { width: 100%; height: 40px; border-color: rgba(228, 217, 200, 0.4); color: var(--ink); }

@@ -72,6 +72,7 @@ export function createAnalyzer({
         const batch = takeBatch(rest);
         rest = rest.slice(batch.length);
         const raw = await engine.analyze(batch);
+        if (deep !== engine) break; // 기다리는 동안 껐다
         const rows: unknown[] = Array.isArray(raw) ? raw : [];
         // AI가 읽지 않은 문장은 null로 온다. 규칙 결과를 그대로 둔다
         normalizeMentions(rows, batch).forEach((mentions, i) => {
@@ -82,9 +83,10 @@ export function createAnalyzer({
       onError(`${engine.name} 분석 실패, 규칙 결과를 유지한다:`, error);
     }
     reading = false;
-    if (text === sentText) finished = text;
+    const changed = text !== sentText || deep !== engine; // 기다리는 동안 글을 고쳤거나 껐다 켰다
+    if (!changed) finished = text;
     emit();
-    if (text !== sentText) schedule(); // 기다리는 동안 바뀐 글
+    if (changed) schedule();
   }
 
   function schedule() {
@@ -99,9 +101,10 @@ export function createAnalyzer({
       schedule();
     },
     refine,
-    // 깊은 엔진은 나중에(서버 설정을 확인한 뒤) 붙을 수 있다
     setDeep(next) {
       deep = next;
+      finished = null;
+      if (!next) deepCache.clear();
       if (text) emit(); // 아직 읽지 않았다는 상태를 알린다
       schedule();
     },

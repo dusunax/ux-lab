@@ -69,6 +69,13 @@ export interface AnalyzeStatus {
   done: boolean; // 이 글에서 AI에 더 물을 문장이 없다. 실패했거나 한도를 다 썼을 때도 true
 }
 
+// 계정의 AI 분석 설정. enabled는 쓸 수 있는지, on은 사용자가 켰는지
+export interface AiStatus {
+  enabled?: boolean;
+  on?: boolean;
+  usage?: AiUsage;
+}
+
 // 오늘 AI에 보낸 문장 수와 하루 한도
 export interface AiUsage {
   used: number;

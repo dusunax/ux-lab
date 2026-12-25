@@ -7,7 +7,7 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const TIMEOUT_MS = 20000;
 
 // LLM이 돌려준 그대로의 언급. 형식 검증은 클라이언트의 normalizeMentions(lib/analysis/graph.ts)가 한다.
-export type LlmMention = { label: string; type: string; surface?: string };
+export type LlmMention = { label: string; type: string; surface?: string; role?: string };
 
 const SYSTEM_PROMPT = `너는 한국어 회고 글에서 지식 그래프의 별(노드)이 될 말을 뽑는다.
 문장마다 의미 있는 명사·감정만 뽑고, 부사·동사·조사·대명사는 뽑지 않는다.
@@ -21,7 +21,13 @@ type은 다섯 가지 중 하나다.
 - topic: 그 밖의 중요한 명사.
 
 label은 조사를 뗀 기본형이다. surface는 원문에 실제로 나온 어절을 그대로 쓴다(감정이 단어 없이 드러나면 생략).
-반드시 JSON만 답한다: {"sentences":[{"i":0,"mentions":[{"label":"망원경","type":"topic","surface":"망원경을"}]}]}`;
+role은 문장 안에서 맡은 역할이 분명할 때만 붙이고, 아니면 뺀다.
+- with: 함께한 사람. "동생과 여행을 갔다"의 동생. 함께하지 않고 언급만 한 사람에는 붙이지 않는다.
+- at: 일이 일어난 곳이나 향한 곳. "경주로 여행을 갔다"의 경주.
+- cause: 같은 문장에 나온 감정의 이유. "댓글이 달려서 뿌듯했다"의 댓글. 감정 자신에는 붙이지 않는다.
+  mentions는 원문에 나온 순서로 쓰되, cause는 그 감정보다 앞에 쓴다.
+
+반드시 JSON만 답한다: {"sentences":[{"i":0,"mentions":[{"label":"동생","type":"person","surface":"동생과","role":"with"},{"label":"망원경","type":"topic","surface":"망원경을"}]}]}`;
 
 export function llmConfig() {
   const apiKey = process.env.OPENROUTER_API_KEY ?? '';
@@ -54,6 +60,8 @@ export async function analyzeWithLlm(sentences: string[]): Promise<{ mentions: (
     body: JSON.stringify({
       model,
       temperature: 0,
+      provider: { zdr: true }, // 글을 보관하지 않는 제공처만 쓴다
+      reasoning: { enabled: false },
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },

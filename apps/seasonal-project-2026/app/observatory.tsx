@@ -194,15 +194,22 @@ export default function Observatory() {
                 </button>
               </div>
               <div id="signed-in" hidden>
-                <div id="ai-usage" className="ai-usage" hidden>
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <circle cx="10" cy="10" r="8" />
-                    <circle id="ai-usage-ring" cx="10" cy="10" r="8" pathLength={100} />
-                  </svg>
-                  <p>
-                    <b id="ai-usage-title"></b>
-                    <span>한국 시간 밤 12시에 초기화돼요</span>
-                  </p>
+                <div id="ai" className="ai" hidden>
+                  <label className="ai-switch">
+                    AI 분석
+                    <input id="ai-on" type="checkbox" role="switch" aria-describedby="ai-note" />
+                  </label>
+                  <p id="ai-note">켜면 글을 외부 AI에 보내 감정과 관계를 더 자세히 찾아요. 언제든 끌 수 있고, 끄면 더 보내지 않아요.</p>
+                  <div id="ai-usage" className="ai-usage" hidden>
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <circle cx="10" cy="10" r="8" />
+                      <circle id="ai-usage-ring" cx="10" cy="10" r="8" pathLength={100} />
+                    </svg>
+                    <p>
+                      <b id="ai-usage-title"></b>
+                      <span>한국 시간 밤 12시에 초기화돼요</span>
+                    </p>
+                  </div>
                 </div>
                 <p className="account-note">로그아웃해도 글은 계정에 남아요.</p>
                 <button id="sign-out" type="button" className="ghost">로그아웃</button>
