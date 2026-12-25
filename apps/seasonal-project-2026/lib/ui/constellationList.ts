@@ -1,5 +1,4 @@
-// 별자리 목록: 이름 지은 별자리를 모아 보여 준다. 누르면 그 별자리를 고르고, 지우기로 별자리를 지운다.
-// 중심별이 지금 글에 없으면 흐리게 두고 고를 수 없게 한다(그 말을 다시 쓰면 돌아온다).
+// 이름 지은 별자리 목록. 중심별이 지금 글에 없으면 흐리게 두고 고를 수 없게 한다
 import type { Graph } from '../analysis/types';
 import { $, create } from '../dom';
 import type { ConstellationRecord } from '../model/constellations';

@@ -18,7 +18,7 @@ const PREDICATE: Record<RelationType, string> = { with: 'P710', at: 'P276', when
 
 export const journalIdOf = (userId: string) => `${userId}:${JOURNAL_YEAR}`;
 
-// 원문 → 저장할 문장·개체·언급·관계. 화면과 같은 규칙(별 90개 제한 포함)을 따른다
+// 원문 → 저장할 문장·개체·언급·관계. 화면과 같은 규칙(별 개수 제한 포함)을 따른다
 export function analyzeForStore(text: string) {
   const sentences = splitSentences(text);
   const mentions = normalizeMentions(rulesEngine.analyze(sentences), sentences);

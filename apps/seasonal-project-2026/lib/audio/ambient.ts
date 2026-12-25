@@ -71,7 +71,7 @@ export interface Ambient {
   setOn(on: boolean): void;
   // 별 하나를 울린다(고를 때)
   star(type: MentionType, label: string): void;
-  // 새로 뜬 별들을 조용히 차례로 울린다
+  // 새로 뜬 별들을 차례로 울린다
   arrive(stars: { type: MentionType; label: string }[]): void;
 }
 

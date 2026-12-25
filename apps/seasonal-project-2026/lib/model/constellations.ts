@@ -1,6 +1,5 @@
-// 별자리 저장 모델. 브라우저에서는 임시 id(lib/model/user.ts)를 주인으로 적는다. Neo4j의 (:User)-[:OWNS]->(:Journal)-[:HAS_CONSTELLATION]->(:Constellation)
-// -[:ANCHORED_AT|HAS_MEMBER]->(:Entity)와 맞춰, 브라우저 저장도 같은 모양으로 둔다.
-// 별자리는 이름 지을 때의 구성원을 고정해 저장한다. 글이 바뀌어도 모양이 유지된다.
+// 별자리 저장 모델. 구성원을 이름 지을 때의 모습으로 고정해, 글이 바뀌어도 모양이 유지된다.
+// 브라우저에서는 임시 id(lib/model/user.ts)를 주인으로 적는다. 원격 저장소의 모양은 lib/server/journalStore.ts에 있다.
 import { readStored, store, STORAGE_KEYS } from '../storage';
 import { currentUser, newId } from './user';
 
@@ -58,7 +57,7 @@ export function readConstellations(): ReadResult {
   const v2 = parsed as Partial<StoredV2>;
   if (v2.version === 2 && Array.isArray(v2.constellations)) {
     const records = v2.constellations.filter(isRecord).map((r) => ({ ...r, kind: 'constellation' as const }));
-    // 주인이 임시 사용자와 다르면(이전의 고정값 'local' 등) 지금 임시 사용자로 옮겨 저장한다
+    // 주인이 지금 임시 id와 다르면(예전 고정값 'local' 등) 지금 id로 바꿔 저장한다
     return { records, migrated: v2.owner !== currentUser().id, writable: true };
   }
   console.warn(`별자리 저장값 형식(version ${String(v2.version)})을 읽을 수 없어 건드리지 않는다.`);

@@ -1,6 +1,5 @@
 // Neo4j 연결(서버 전용). Route Handler에서만 import한다. 접속 정보는 서버 환경변수로만 받는다.
-// 세 값(NEO4J_URI·NEO4J_USERNAME·NEO4J_PASSWORD)이 모두 있을 때만 켜지고, 없으면 앱은 브라우저 저장만 쓴다.
-// 로컬 Docker(bolt://)와 AuraDB 같은 원격 저장소(neo4j+s://)를 같은 코드로 쓴다. NEO4J_DATABASE는 있을 때만 쓴다.
+// 세 값(NEO4J_URI·NEO4J_USERNAME·NEO4J_PASSWORD)이 모두 있어야 연결한다. NEO4J_DATABASE는 있을 때만 쓴다.
 import neo4j, { type Driver, type ManagedTransaction } from 'neo4j-driver';
 
 // 개발 중 핫 리로드로 모듈이 다시 실행돼도 연결을 하나만 쓴다.
@@ -22,7 +21,7 @@ function getDriver(): Driver {
     const driver = neo4j.driver(
       uri!,
       neo4j.auth.basic(username!, password!),
-      // 꺼져 있으면 오래 붙잡지 않고 실패해, 화면은 브라우저 저장만으로 계속 돈다. 원격(Aura) 첫 연결이 2초 남짓 걸려 연결 대기는 5초로 둔다
+      // 꺼져 있으면 오래 기다리지 않고 실패한다. 원격(Aura) 첫 연결이 2초 남짓 걸려 5초로 둔다
       { disableLosslessIntegers: true, connectionTimeout: 5000, connectionAcquisitionTimeout: 5000, maxTransactionRetryTime: 3000 },
     );
     cache.seasonalNeo4jConn = { driver, key };

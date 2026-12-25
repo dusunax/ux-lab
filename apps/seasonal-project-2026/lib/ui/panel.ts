@@ -59,7 +59,6 @@ export function initPanel({ box, lock, hook, cover, controls }: PanelParts) {
   render();
 }
 
-// 토글 스위치: 레버를 올리면 켜짐. 스위치를 늘릴 때는 한 줄씩 추가한다.
 export function bindSwitch(button: HTMLElement, apply: (on: boolean) => void) {
   button.addEventListener('click', () => {
     const on = button.getAttribute('aria-checked') !== 'true';

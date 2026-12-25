@@ -25,7 +25,6 @@ export function createStats({ onPick, hasDeep }: StatsOptions) {
     stats.replaceChildren();
     const top = [...data.nodes].sort((a, b) => b.count - a.count)[0];
     if (top) {
-      // 가장 밝은 별은 누르면 그 별을 고른다
       const brightest = create('button', { className: 'stat stat-brightest' }, [
         create('span', { text: '가장 밝은 별' }),
         create('strong', { text: top.label }),

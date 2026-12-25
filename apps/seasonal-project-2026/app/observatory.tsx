@@ -25,7 +25,6 @@ export default function Observatory() {
   return (
       <main className="layout">
           <section className="paper" id="paper" aria-labelledby="title">
-            {/* 모바일: 아래쪽 서랍 손잡이 */}
             <button id="drawer-handle" type="button" className="drawer-handle" aria-expanded="false" aria-controls="paper-body">
               <span className="grabber" aria-hidden="true"></span>
               <span className="drawer-title">관측 일지</span>
@@ -80,7 +79,6 @@ export default function Observatory() {
                 </form>
               </dialog>
               {/* 모바일에서는 lib/ui/layout.ts가 이 패널을 밤하늘 쪽 #panel-pop으로 옮긴다 */}
-              {/* 조종 패널: 열쇠 꽂기 → 유리 덮개 열기 → 스위치 조작 */}
               <div className="control-box" id="panel" data-state="locked">
                 <span className="screw" aria-hidden="true"></span><span className="screw" aria-hidden="true"></span>
                 <span className="screw" aria-hidden="true"></span><span className="screw" aria-hidden="true"></span>
@@ -127,7 +125,6 @@ export default function Observatory() {
                     <span className="nut" aria-hidden="true"></span>
                     <span className="engrave off" aria-hidden="true">OFF</span>
                   </button>
-                  {/* 관측 이름표: 밤하늘 가운데 큰 글자를 바꾼다 */}
                   <label className="year-counter">
                     <span className="plate">관측</span>
                     <span className="counter-window">
@@ -135,7 +132,6 @@ export default function Observatory() {
                     </span>
                     <span className="engrave counter-hint" aria-hidden="true">TARGET</span>
                   </label>
-                  {/* 별자리 이름·별자리 보기 스위치도 같은 마크업으로 이어 붙인다 */}
                   {/* 네모난 유리 케이스: 먼 쪽(위) 경첩을 축으로 가까운 쪽이 들려 올라간다 */}
                   <button id="panel-cover" type="button" className="glass-cover" aria-expanded="false" aria-disabled="true" aria-label="유리 덮개 열기">
                     <span className="glass-wall top" aria-hidden="true"></span>
@@ -149,7 +145,6 @@ export default function Observatory() {
                 </div>
               </div>
             </div>
-            {/* 데스크톱: 일지 너비 조절 손잡이 */}
             <div id="resize-handle" className="resize-handle" role="separator" aria-orientation="vertical" aria-label="일지 너비 조절" aria-controls="paper" tabIndex={0}></div>
           </section>
 
@@ -205,21 +200,18 @@ export default function Observatory() {
               </div>
             </div>
             <div className="sky-tools">
-              {/* 밤하늘만 화면 가득 띄우기. 다시 누르거나 Esc로 돌아온다 */}
               <button id="fullscreen" type="button" className="sky-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">
                 <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
                 <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" /></svg>
               </button>
-              {/* 잔잔한 배경음. 브라우저는 누르기 전에는 소리를 낼 수 없어 처음에는 꺼져 있다 */}
+              {/* 브라우저는 누르기 전에는 소리를 낼 수 없어 처음에는 꺼져 있다 */}
               <button id="sound" type="button" className="sky-btn" aria-label="배경음" aria-pressed="false">
                 <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 6l4 4M15 6l-4 4" /></svg>
                 <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11.5 5.5a3.5 3.5 0 0 1 0 5M13.5 3.5a6.5 6.5 0 0 1 0 9" /></svg>
               </button>
-              {/* 이름 지은 별자리 목록 */}
               <button id="clist-btn" type="button" className="sky-btn" aria-label="별자리 목록" aria-expanded="false" aria-controls="clist">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12l3.5-6 4 3L13 3.5" /><circle cx="3" cy="12" r="1.3" /><circle cx="6.5" cy="6" r="1.3" /><circle cx="10.5" cy="9" r="1.3" /><circle cx="13" cy="3.5" r="1.3" /></svg>
               </button>
-              {/* 모바일: 조종 패널을 연다 */}
               <button id="panel-btn" type="button" className="sky-btn panel-btn" aria-label="조종 패널" aria-haspopup="dialog">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12M2 11h12" /><circle cx="10.5" cy="5" r="2" /><circle cx="5.5" cy="11" r="2" /></svg>
               </button>
@@ -239,7 +231,6 @@ export default function Observatory() {
             <div id="cleanup-notice" role="status"></div>
             <p id="empty" className="empty"><span className="empty-text">맑은 밤이에요.<br />첫 문장을 쓰면 별이 뜰 것 같아요.</span></p>
 
-            {/* 누르면 그 종류의 별만 남기는 필터. 다시 누르면 풀린다 */}
             <ul className="legend" aria-label="별 종류 필터">
               <li className="t-time"><button type="button" data-filter="time" aria-pressed="false"><i></i>시간 <span data-count="time">0</span></button></li>
               <li className="t-emotion"><button type="button" data-filter="emotion" aria-pressed="false"><i></i>감정 <span data-count="emotion">0</span></button></li>
@@ -252,7 +243,6 @@ export default function Observatory() {
             <aside id="detail" className="detail" hidden>
               <header>
                 <div>
-                  {/* 별 목록 번호(lib/sky/catalog.ts). 실제 항성 목록처럼 같은 별은 늘 같은 번호다 */}
                   <p className="detail-kicker">관측 기록 <span id="detail-id" className="detail-id"></span></p>
                   <h2 id="detail-title"></h2>
                 </div>
@@ -261,7 +251,6 @@ export default function Observatory() {
                 </button>
               </header>
               <p id="detail-meta" className="meta"></p>
-              {/* 이 별과 선으로 이어진 별들이 한 별자리다. 이름은 밤하늘 위에 뜨고 브라우저에 저장된다 */}
               <div className="cname">
                 <p id="cname-show" className="cname-show">
                   <span id="cname-text" className="cname-text"></span>

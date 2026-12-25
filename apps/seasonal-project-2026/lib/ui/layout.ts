@@ -61,7 +61,7 @@ interface DrawerParts {
   handle: HTMLElement;
   closeButton: HTMLElement;
   scrim: HTMLElement;
-  onToggle: (open: boolean) => void; // 모바일에서 서랍이 열리거나 닫혔다
+  onToggle: (open: boolean) => void;
 }
 
 export interface Drawer {
@@ -167,7 +167,6 @@ export function initPanelPlace(panel: HTMLElement, body: HTMLElement, popup: HTM
   place();
 }
 
-// 밤하늘 영역만 전체 화면으로 띄운다. 버튼을 다시 누르거나 Esc를 누르면 돌아온다.
 export function initFullscreen(target: HTMLElement, button: HTMLElement) {
   if (!document.fullscreenEnabled) {
     button.hidden = true;

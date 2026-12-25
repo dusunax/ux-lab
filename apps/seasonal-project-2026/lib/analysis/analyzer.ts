@@ -1,8 +1,6 @@
 // 분석기: 빠른 엔진(규칙)으로 즉시 그리고, 깊은 엔진(LLM)이 붙으면 쉬는 동안 문장 단위로 다듬는다.
 //
-// - 빠른 엔진은 입력마다 동기로 돈다. 별이 바로 뜨는 느낌은 여기서 나온다.
 // - 깊은 엔진 결과는 문장 문자열을 키로 캐시한다. 바뀐 문장만 보내고, 결과가 올 때까지 빠른 엔진 결과로 채운다.
-// - 같은 label은 같은 별이라, 결과가 갈아 끼워져도 이미 뜬 별은 제자리에 있다.
 // - 깊은 엔진이 실패하면 빠른 엔진 결과를 그대로 둔다(그래프가 비지 않는다).
 import { buildGraph, normalizeMentions, splitSentences } from './graph';
 import type { AnalyzeStatus, Engine, Graph, Mention } from './types';
