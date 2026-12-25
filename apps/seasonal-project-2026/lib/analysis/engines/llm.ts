@@ -26,15 +26,10 @@ function createLlmEngine(): Engine {
   };
 }
 
-// 서버에 LLM이 설정돼 있으면 엔진을, 아니면 null을 돌려준다.
+// 서버에 LLM이 설정돼 있으면 엔진을, 아니면 null을 돌려준다. 확인하지 못하면 던진다.
 export async function connectLlmEngine(): Promise<Engine | null> {
-  try {
-    const response = await fetch(ENDPOINT);
-    if (!response.ok) return null;
-    const { enabled }: { enabled?: boolean } = await response.json();
-    return enabled ? createLlmEngine() : null;
-  } catch (error) {
-    console.error('AI 분석 설정 확인 실패, 규칙 엔진만 쓴다:', error);
-    return null;
-  }
+  const response = await fetch(ENDPOINT);
+  if (!response.ok) throw new Error(`설정 요청 실패: ${response.status}`);
+  const { enabled }: { enabled?: boolean } = await response.json();
+  return enabled ? createLlmEngine() : null;
 }

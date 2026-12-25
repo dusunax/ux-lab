@@ -89,3 +89,8 @@ export function removeAbsent(records: ConstellationRecord[], present: ReadonlySe
   if (removed.length) records.splice(0, records.length, ...records.filter((r) => present.has(r.anchor)));
   return removed;
 }
+
+// removeAbsent가 지운 별자리를 되살린다. 가운데 별 하나에 별자리 하나이므로, 그사이 같은 별에 새로 지었으면 새것을 남긴다
+export function restoreRemoved(records: ConstellationRecord[], removed: readonly ConstellationRecord[]) {
+  records.push(...removed.filter((r) => !records.some((kept) => kept.anchor === r.anchor)));
+}

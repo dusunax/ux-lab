@@ -144,7 +144,7 @@ export function startApp() {
     if (analyzer.hasDeep && lastStatus.refined < lastStatus.total) return;
     settledText = null;
     const removed = cnames.removeAbsent(new Set(latest.nodes.map((n) => n.id)));
-    if (removed.length) showCleanupNotice(removed);
+    if (removed.length) showCleanupNotice(removed.map((r) => r.name), () => cnames.restore(removed));
   }
 
   function renderCount() {
@@ -442,11 +442,16 @@ export function startApp() {
   }
 
   // 서버에 LLM 키가 설정돼 있을 때만 AI 엔진을 붙인다. 키는 서버에만 있다.
-  const engineReady = connectLlmEngine().then((engine) => {
+  const engineKnown = connectLlmEngine().then((engine) => {
     if (engine) analyzer.setDeep(engine);
+    return true;
+  }).catch((error) => {
+    console.error('AI 분석 설정 확인 실패, 규칙 엔진만 쓴다:', error);
+    return false;
   });
-  void Promise.all([connected, engineReady]).then(([text]) => {
-    settledText = text;
+  void Promise.all([connected, engineKnown]).then(([text, known]) => {
+    // AI 엔진이 있는지 모르면 그 엔진만 찾는 별을 없는 것으로 볼 수 있어 지우지 않는다
+    settledText = known ? text : null;
     cleanUpConstellations();
   });
 }

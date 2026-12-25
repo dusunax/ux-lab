@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanupMessage } from '../ui/cleanupNotice';
-import { type ConstellationRecord, removeAbsent } from './constellations';
+import { type ConstellationRecord, removeAbsent, restoreRemoved } from './constellations';
 
 const record = (anchor: string, members = [anchor]): ConstellationRecord => ({
   id: anchor, kind: 'constellation', name: `${anchor}자리`, anchor, members, createdAt: '',
@@ -23,6 +23,22 @@ describe('removeAbsent', () => {
     const records = [record('여행', ['여행', '바다'])];
     expect(removeAbsent(records, new Set(['바다']))).toHaveLength(1);
     expect(records).toEqual([]);
+  });
+});
+
+describe('restoreRemoved', () => {
+  it('지운 별자리를 구성원까지 그대로 되살린다', () => {
+    const records = [record('여행'), record('바다', ['바다', '친구'])];
+    const removed = removeAbsent(records, new Set(['여행']));
+    restoreRemoved(records, removed);
+    expect(records).toEqual([record('여행'), record('바다', ['바다', '친구'])]);
+  });
+
+  it('그사이 같은 별에 새로 지은 별자리가 있으면 새것을 남긴다', () => {
+    const renamed = { ...record('바다'), id: '새것', name: '여름바다' };
+    const records = [renamed];
+    restoreRemoved(records, [record('바다'), record('친구')]);
+    expect(records).toEqual([renamed, record('친구')]);
   });
 });
 
