@@ -239,10 +239,20 @@ export function startApp() {
 
   initLegend(sky);
   initResizeHandle($('.layout'), $('#resize-handle'));
+  // 휴대폰에서 글을 고치고 서랍을 닫을 때 별이 출렁이지 않게, 밤하늘이 드러나기 전에 자리를 다 잡아 둔다
+  function settleSky() {
+    commitInput();
+    constellation.settle();
+  }
   const drawer = initDrawer({
     paper: $('#paper'), body: $('#paper-body'), handle: $('#drawer-handle'), closeButton: $('#drawer-close'), scrim: $('#drawer-scrim'),
-    onToggle: (open) => cleanupNotice.place(open),
+    onToggle: (open) => {
+      cleanupNotice.place(open);
+      if (!open) settleSky();
+    },
   });
+  // 손잡이를 끌어 내리면 닫히기 전부터 밤하늘이 보인다
+  $('#drawer-handle').addEventListener('pointerdown', () => { if (drawer.isOpen) settleSky(); });
   // 빈 하늘 문구를 누르면 일지에 바로 쓰게 한다(모바일은 서랍부터 연다)
   $('.empty-text').addEventListener('click', () => {
     drawer.open();
