@@ -1,5 +1,5 @@
 // 외부 라이브러리 없이 SVG로 그리는 힘 기반 레이아웃
-import type { Graph, GraphEdge, GraphNode, RelationType } from '../analysis/types';
+import { MENTION_TYPES, type Graph, type GraphEdge, type GraphNode, type RelationType } from '../analysis/types';
 import { drawDialLayer, drawField, monthAngle, svgEl as el, type View } from './backdrop';
 import type { ConstellationRecord } from '../model/constellations';
 import { catalogId } from './catalog';
@@ -60,7 +60,8 @@ interface Drag {
 export type SelectHandler = (node: GraphNode | null, neighborIds: string[]) => void;
 
 export interface Constellation {
-  update(data: Graph): void;
+  // forming: 태어날 준비를 하는 별의 id
+  update(data: Graph, forming: ReadonlySet<string>): void;
   settle(): void;
   select(id: string | null): void;
   setConstellations(records: readonly ConstellationRecord[]): void;
@@ -80,6 +81,14 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     names: el('g', { class: 'constellation-names' }, svg),
     nodes: el('g', { class: 'nodes' }, svg),
   };
+  // 태어날 별의 성운. filter: blur()는 별이 많으면 느려서 가장자리가 옅어지는 그라데이션으로 칠한다
+  const defs = el('defs', {}, svg);
+  MENTION_TYPES.forEach((type) => {
+    const nebula = el('radialGradient', { id: `nebula-${type}`, class: `t-${type}` }, defs);
+    [['0', '0.75'], ['0.35', '0.32'], ['1', '0']].forEach(([offset, opacity]) => {
+      el('stop', { offset, 'stop-opacity': opacity }, nebula);
+    });
+  });
   // 이름 지은 별자리와 그 이름 글자(별자리 id → text)
   let records: readonly ConstellationRecord[] = [];
   const nameEls = new Map<string, SVGTextElement>();
@@ -484,8 +493,9 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     });
   }
 
-  function update(data: Graph) {
+  function update(data: Graph, forming: ReadonlySet<string>) {
     syncNodes(data);
+    nodes.forEach((n) => n.el.classList.toggle('forming', forming.has(n.id)));
     markMonths();
     syncEdges(data);
     paintNames();

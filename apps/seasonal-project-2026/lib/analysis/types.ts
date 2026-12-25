@@ -66,6 +66,7 @@ export interface AnalyzeStatus {
   refined: number;
   total: number;
   pending: boolean;
+  forming: ReadonlySet<string>; // AI가 지금 읽는 문장에만 나와, 아직 결과를 기다리는 별의 id
   done: boolean; // 이 글에서 AI에 더 물을 문장이 없다. 실패했거나 한도를 다 썼을 때도 true
 }
 

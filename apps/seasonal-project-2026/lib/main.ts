@@ -133,7 +133,7 @@ export function startApp() {
         ambient.arrive(graph.nodes.filter((n) => !before.has(n.id)));
       }
       latest = graph;
-      constellation.update(graph);
+      constellation.update(graph, status.forming);
       cnames.graphChanged();
       renderStats(graph, status);
       clist.refresh();
