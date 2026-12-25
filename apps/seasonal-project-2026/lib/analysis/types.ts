@@ -58,6 +58,7 @@ export interface Engine {
   id: string;
   name: string;
   analyze(sentences: string[]): unknown;
+  paused?(): boolean; // 하루 한도를 다 써서 쉬는 중
 }
 
 export interface AnalyzeStatus {
@@ -65,6 +66,7 @@ export interface AnalyzeStatus {
   refined: number;
   total: number;
   pending: boolean;
+  done: boolean; // 이 글에서 AI에 더 물을 문장이 없다. 실패했거나 한도를 다 썼을 때도 true
 }
 
 // 오늘 AI에 보낸 문장 수와 하루 한도

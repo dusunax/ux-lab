@@ -1,5 +1,6 @@
 // 별자리 저장 모델. 구성원을 이름 지을 때의 모습으로 고정해, 글이 바뀌어도 모양이 유지된다.
 // 브라우저에서는 임시 id(lib/model/user.ts)를 주인으로 적는다. 원격 저장소의 모양은 lib/server/journalStore.ts에 있다.
+import type { Graph } from '../analysis/types';
 import { readStored, store, STORAGE_KEYS } from '../storage';
 import { currentUser, newId } from './user';
 
@@ -13,6 +14,17 @@ export interface ConstellationRecord {
   anchor: string; // 중심별 label (Entity 키)
   members: string[]; // 중심별을 포함한 구성원 label. 빈 배열이면 아직 채우지 못한 옛 저장값이다
   createdAt: string;
+}
+
+// 글을 고쳐 중심별이 사라진 별자리. 중심별이 나온 문장이 그대로 있으면 읽은 엔진이 바뀐 것이라 지우지 않는다
+export function lostByEdit(records: readonly ConstellationRecord[], before: Graph, after: Graph): ConstellationRecord[] {
+  const was = new Map(before.nodes.map((n) => [n.id, n]));
+  const present = new Set(after.nodes.map((n) => n.id));
+  const kept = new Set(after.sentences);
+  return records.filter((r) => {
+    const star = was.get(r.anchor);
+    return star && !present.has(r.anchor) && ![...star.sentences].some((i) => kept.has(before.sentences[i]));
+  });
 }
 
 interface StoredV2 {

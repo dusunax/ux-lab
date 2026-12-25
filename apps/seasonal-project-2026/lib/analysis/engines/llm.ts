@@ -5,9 +5,11 @@ const ENDPOINT = '/api/analyze';
 const TIMEOUT_MS = 25000;
 
 export function createLlmEngine(): Engine {
+  let pausedUntil = 0;
   return {
     id: 'llm',
     name: 'AI',
+    paused: () => Date.now() < pausedUntil,
     async analyze(sentences: string[]): Promise<unknown> {
       if (sentences.length === 0) return [];
       const response = await fetch(ENDPOINT, {
@@ -17,7 +19,8 @@ export function createLlmEngine(): Engine {
         body: JSON.stringify({ sentences }),
       });
       if (!response.ok) throw new Error(`분석 요청 실패: ${response.status}`);
-      const data: { mentions?: unknown } = await response.json();
+      const data: { mentions?: unknown; retryAfterMs?: number } = await response.json();
+      if (data.retryAfterMs) pausedUntil = Date.now() + data.retryAfterMs;
       return data.mentions;
     },
   };

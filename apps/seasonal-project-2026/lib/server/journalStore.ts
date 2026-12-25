@@ -1,5 +1,5 @@
 // 일지 그래프 저장소(서버 전용). 모델:
-//   (:User {id, username, createdAt})-[:OWNS]->(:Journal {id, year, text, updatedAt, textVersion, constellationsVersion})
+//   (:User {id, username, createdAt})-[:OWNS]->(:Journal {id, year, text, updatedAt, textVersion, constellationsVersion, aiReadings})
 //   (:Journal)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, journalId, label, type, catalogId, month})
 //   (:Journal)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
 //   (:Journal)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
@@ -11,6 +11,7 @@ import type { RelationType } from '../analysis/types';
 import type { ConstellationRecord } from '../model/constellations';
 import { catalogId } from '../sky/catalog';
 import type { ManagedTransaction } from 'neo4j-driver';
+import { loadReadingsJson, pruneReadings, storeReadingsJson } from './aiReadings';
 import { read, write } from './neo4j';
 import { lockUser, type SessionUser } from './userStore';
 import type { SaveVersion } from './validate';
@@ -114,6 +115,8 @@ export async function saveJournal(user: SessionUser, text: string, { base, versi
        MERGE (u)-[:OWNS]->(j)`,
       { userId, journalId, year: JOURNAL_YEAR, text, updatedAt, version },
     );
+    const readings = await loadReadingsJson(tx, journalId);
+    if (readings) await storeReadingsJson(tx, journalId, pruneReadings(readings, data.sentences.map((s) => s.text)));
     await tx.run('MATCH (:Journal {id: $journalId})-[:CONTAINS]->(s:Sentence) DETACH DELETE s', { journalId });
     await tx.run('MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(:Entity)-[r:RELATES]->() DELETE r', { journalId });
     await tx.run(

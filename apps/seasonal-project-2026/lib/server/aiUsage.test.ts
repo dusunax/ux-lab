@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { koreaDate, takeQuota } from './aiUsage';
+import { koreaDate, msUntilReset, takeQuota } from './aiUsage';
 
 const TODAY = '2026-12-25';
 
@@ -8,6 +8,11 @@ describe('koreaDate', () => {
     expect(koreaDate(new Date('2026-12-25T14:59:59Z'))).toBe('2026-12-25');
     expect(koreaDate(new Date('2026-12-25T15:00:00Z'))).toBe('2026-12-26');
   });
+});
+
+test('초기화까지 남은 시간은 한국 시간 자정에 맞춘다', () => {
+  expect(msUntilReset(Date.parse('2026-12-25T14:59:59Z'))).toBe(1000);
+  expect(msUntilReset(Date.parse('2026-12-25T15:00:00Z'))).toBe(24 * 60 * 60 * 1000);
 });
 
 describe('takeQuota', () => {
