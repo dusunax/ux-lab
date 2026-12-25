@@ -63,6 +63,7 @@ export type SelectHandler = (node: GraphNode | null, neighborIds: string[]) => v
 
 export interface Constellation {
   update(data: Graph): void;
+  settle(): void;
   select(id: string | null): void;
   // 이름 지은 별자리(구성원 고정)
   setConstellations(records: readonly ConstellationRecord[]): void;
@@ -100,7 +101,9 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     return { x: view.cx + Math.cos(a) * radius, y: view.cy + Math.sin(a) * radius };
   }
 
+  // 휴대폰은 주소창이나 키보드가 나올 때마다 높이가 바뀐다. 다시 계산하면 별이 출렁이므로 지금 배치를 새 고리에 맞춰 옮기기만 한다
   function resize() {
+    const before = { ...view };
     const box = svg.getBoundingClientRect();
     const short = Math.min(box.width, box.height);
     Object.assign(view, { w: box.width, h: box.height, cx: box.width / 2, cy: box.height / 2 + RING_OFFSET_Y });
@@ -110,10 +113,13 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     drawField(layers.field, view);
     drawDialLayer(layers.ring, view);
     markMonths();
+    const scale = before.r && view.r ? view.r / before.r : 1;
     nodes.forEach((n) => {
       if (n.month) Object.assign(n, ringPoint(n.month));
+      else Object.assign(n, { x: view.cx + (n.x - before.cx) * scale, y: view.cy + (n.y - before.cy) * scale });
     });
-    reheat();
+    render();
+    if (!before.r && view.r) reheat(); // 고리가 없던 동안에는 옮길 기준이 없어 별이 뭉쳐 있다. 이때만 다시 펼친다
   }
 
   function neighborsOf(id: string): Set<string> {
@@ -176,7 +182,9 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     const p = toLocal(event);
     const dx = p.x - drag.startX;
     const dy = p.y - drag.startY;
-    if (Math.hypot(dx, dy) > CLICK_TOLERANCE) drag.moved = true;
+    // 누르는 손가락은 조금씩 밀린다. 그때마다 끌기로 보면 고르거나 풀 때 전체 별이 흔들린다
+    if (!drag.moved && Math.hypot(dx, dy) <= CLICK_TOLERANCE) return;
+    drag.moved = true;
     if (drag.group) {
       // 별자리 별들을 모양 그대로 함께 옮긴다
       drag.group.forEach(({ node, x, y }) => Object.assign(node, { fx: x + dx, fy: y + dy, x: x + dx, y: y + dy }));
@@ -448,11 +456,24 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     });
   }
 
-  function tick() {
+  function step() {
     applyForces();
     integrate();
-    render();
     alpha *= ALPHA_DECAY;
+  }
+
+  // 남은 움직임을 보여 주지 않고 한 번에 끝낸다
+  function settle() {
+    if (!frame) return;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    while (alpha > ALPHA_MIN) step();
+    render();
+  }
+
+  function tick() {
+    step();
+    render();
     frame = alpha > ALPHA_MIN || drag ? requestAnimationFrame(tick) : 0;
   }
 
@@ -493,5 +514,5 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     return nodes.has(anchor) ? [...neighborsOf(anchor)] : null;
   }
 
-  return { update, select, setConstellations, membersOf };
+  return { update, settle, select, setConstellations, membersOf };
 }

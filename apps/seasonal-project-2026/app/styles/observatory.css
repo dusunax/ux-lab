@@ -532,12 +532,13 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   dominant-baseline: central;
 }
 
+/* 등장 효과는 backwards로 둔다. both면 끝난 효과가 별·선마다 남아 별이 많을 때 느려진다(docs/rendering-performance) */
 .edge {
   stroke: rgba(201, 214, 255, 0.2);
   stroke-linecap: round;
   stroke-dasharray: 1;
-  animation: draw 1.1s ease-out both;
-  transition: stroke 0.25s, opacity 0.25s;
+  animation: draw 1.1s ease-out backwards;
+  transition: stroke 0.25s, stroke-opacity 0.25s;
 }
 
 .node { cursor: grab; outline: none; }
@@ -547,7 +548,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   transform-origin: 0 0;
 }
 .node .pop {
-  animation: ignite 1.2s ease-out both;
+  animation: ignite 1.2s ease-out backwards;
 }
 .node .core { fill: var(--c); filter: drop-shadow(0 0 4px var(--c)); transition: r 0.4s ease; }
 .node .halo { fill: var(--c); opacity: 0.1; transition: r 0.4s ease, opacity 0.25s; }
@@ -602,14 +603,15 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 #sky.hide-labels .node:focus-visible .label { opacity: 1; }
 #sky.has-focus .node:not(.lit) { opacity: 0.15; }
 #sky.has-focus .node.lit .label { opacity: 1; }
-#sky.has-focus .edge:not(.lit) { opacity: 0.06; }
+/* 선은 opacity 대신 stroke-opacity로 흐리게 한다. opacity는 선마다 따로 합성해 별을 끌 때 느려진다 */
+#sky.has-focus .edge:not(.lit) { stroke-opacity: 0.06; }
 #sky .edge.lit { stroke: rgba(242, 205, 115, 0.85); }
 
 /* 관계 선: 평소엔 모양으로만 구분하고, 이름은 고른 별의 선에만 띄운다 */
 .edge.rel-with,
 .edge.rel-at,
 .edge.rel-when,
-.edge.rel-cause { animation: edge-fade 0.8s ease-out both; }
+.edge.rel-cause { animation: edge-fade 0.8s ease-out backwards; }
 .edge.rel-with { stroke: rgba(201, 214, 255, 0.42); stroke-dasharray: none; }
 .edge.rel-at { stroke: rgba(201, 214, 255, 0.36); stroke-dasharray: 5 4; --flow: -18; }
 .edge.rel-when { stroke-dasharray: 1 4; --flow: -15; }
@@ -703,12 +705,12 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 #sky[data-filter='person'] .node:not(.t-person),
 #sky[data-filter='place'] .node:not(.t-place),
 #sky[data-filter='topic'] .node:not(.t-topic) { opacity: 0.12; }
-#sky[data-filter] .edge { opacity: 0.05; }
+#sky[data-filter] .edge { stroke-opacity: 0.05; }
 #sky[data-filter='time'] .edge[data-types~='time'],
 #sky[data-filter='emotion'] .edge[data-types~='emotion'],
 #sky[data-filter='person'] .edge[data-types~='person'],
 #sky[data-filter='place'] .edge[data-types~='place'],
-#sky[data-filter='topic'] .edge[data-types~='topic'] { opacity: 1; }
+#sky[data-filter='topic'] .edge[data-types~='topic'] { stroke-opacity: 1; }
 #sky.hide-labels[data-filter='time'] .node.t-time .label,
 #sky.hide-labels[data-filter='emotion'] .node.t-emotion .label,
 #sky.hide-labels[data-filter='person'] .node.t-person .label,
@@ -840,7 +842,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   100% { transform: scale(1); filter: brightness(1); }
 }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes edge-fade { from { opacity: 0; } }
+/* opacity는 선마다 따로 합성해서 선이 많으면 느리다 */
+@keyframes edge-fade { from { stroke-opacity: 0; } }
 /* 무늬 한 주기(--flow)만큼 밀어 끊김 없이 반복한다 */
 @keyframes edge-flow { to { stroke-dashoffset: var(--flow, -14); } }
 @keyframes star-twinkle {
@@ -971,8 +974,11 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   /* 좁은 화면에서는 별과 이름을 줄여 겹침을 덜어 준다 */
   .node .body { scale: 0.7; }
   .node .label { font-size: 11px; translate: -4px 0; }
+  /* 휴대폰에서는 별이 한꺼번에 뜰 때 끊기지 않게 나타나는 효과를 뺀다 */
+  .edge, .edge[class*='rel-'], .node .pop { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edge, #sky .edge.lit, .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
+  .edge { animation: none !important; } /* 관계 선과 고른 선의 규칙이 더 구체적이라 !important가 필요하다 */
+  .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
 }
