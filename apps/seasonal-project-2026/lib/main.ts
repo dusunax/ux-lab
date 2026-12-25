@@ -2,9 +2,9 @@
 import { signIn, signOut } from 'next-auth/react';
 import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
-import { createLlmEngine, loadAiStatus } from './analysis/engines/llm';
+import { createLlmEngine, loadAiStatus, saveAiOn } from './analysis/engines/llm';
 import { rulesEngine } from './analysis/engines/rules';
-import type { AnalyzeStatus, Graph } from './analysis/types';
+import type { AiStatus, AnalyzeStatus, Graph } from './analysis/types';
 import { $ } from './dom';
 import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
@@ -43,6 +43,7 @@ const ACCOUNT_MESSAGES = {
   undecided: '어느 글을 남길지 고르지 않아 계정에 저장하지 않아요. 새로고침하면 다시 물어볼게요.',
   saveFailed: '원격 저장소에 저장하지 못해 로그아웃하지 않았어요. 잠시 뒤 다시 눌러 주세요.',
   loadFailed: '계정의 글을 불러오지 못해 저장을 멈췄어요. 새로고침하면 다시 저장해요.',
+  aiFailed: 'AI 분석 설정을 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   renameFailed: '이름을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   signOutFailed: '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   deleting: '계정을 삭제하는 중이에요.',
@@ -300,6 +301,24 @@ export function startApp() {
   primed = true;
 
   let accountId: string | null = null; // 이 화면이 알고 있는 계정
+  // 서버에 키와 모델이 있고 사용자가 켰을 때만 AI 엔진을 붙인다
+  let aiStatus: AiStatus = {};
+  let aiChecks = 0;
+  function applyAi(status: AiStatus) {
+    aiStatus = status;
+    const on = Boolean(status.enabled && status.on);
+    if (on !== analyzer.hasDeep) analyzer.setDeep(on ? createLlmEngine() : null);
+    account.showAi(status);
+  }
+  // 확인하지 못했으면 앞서 알던 설정을 그대로 두고 false를 돌려준다
+  async function refreshAi(): Promise<boolean> {
+    aiChecks += 1;
+    const check = aiChecks;
+    const status = await loadAiStatus();
+    if (check !== aiChecks) return true; // 더 늦게 물은 답을 쓴다
+    if (status) applyAi(status);
+    return Boolean(status);
+  }
   // 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었다
   const expire = () => {
     remote = null;
@@ -312,9 +331,7 @@ export function startApp() {
     if (!(await connectAccount())) account.notify(ACCOUNT_MESSAGES.loadFailed);
   };
   const account = initAccount({
-    async onOpen() {
-      if (analyzer.hasDeep) account.showUsage((await loadAiStatus()).usage);
-    },
+    onOpen: () => void refreshAi(),
     async onSignIn() {
       commitInput();
       try {
@@ -344,6 +361,15 @@ export function startApp() {
         ],
         ok: '계정 삭제',
       }, $('#account-btn'), () => void removeAccount(synced));
+    },
+    async onToggleAi(on) {
+      const result = accountId ? await saveAiOn(accountId, on) : 'signed-out';
+      if (result === 'signed-out') {
+        remote?.stop();
+        return expire();
+      }
+      if (result === 'failed') account.notify(ACCOUNT_MESSAGES.aiFailed);
+      if (!(await refreshAi())) applyAi({ ...aiStatus, on: result === 'saved' ? on : !on });
     },
     async onRename(username) {
       const result = accountId ? await saveUsername(accountId, username) : 'signed-out';
@@ -518,10 +544,7 @@ export function startApp() {
     window.history.replaceState(null, '', window.location.pathname);
   }
 
-  // 서버에 LLM 키와 모델이 있을 때만 AI 엔진을 붙인다
-  loadAiStatus().then(({ enabled, usage }) => {
-    if (enabled) analyzer.setDeep(createLlmEngine());
-    account.showUsage(usage);
+  void refreshAi().then(() => {
     engineChecked = true;
     cleanUpConstellations();
   });

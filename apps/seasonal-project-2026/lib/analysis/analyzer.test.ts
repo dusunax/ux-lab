@@ -123,3 +123,35 @@ test('너무 긴 문장은 보내지 않고, 정리를 미루지도 않는다', 
   expect(sent).toEqual([]);
   analyzer.update('');
 });
+
+test('AI를 끄면 읽은 결과를 버리고, 기다리던 답도 쓰지 않는다', async () => {
+  let answer = (_: unknown) => {};
+  const { analyzer, sent, last } = setup((s) => (sent.length > 1 ? new Promise((r) => { answer = () => r(s.map(() => [])); }) : s.map(() => [])));
+  analyzer.update('하나.');
+  await analyzer.refine();
+  expect(last().refined).toBe(1);
+  analyzer.update('하나. 둘.');
+  const reading = analyzer.refine();
+  analyzer.setDeep(null);
+  expect(last()).toMatchObject({ engine: 'fast', refined: 0 });
+  answer(null);
+  await reading;
+  expect(last()).toMatchObject({ refined: 0, pending: false, done: true });
+  analyzer.update('');
+});
+
+test('답을 기다리는 동안 껐다 켜면 다시 읽는다', async () => {
+  let answer = () => {};
+  const { analyzer, last } = setup((s) => new Promise((r) => { answer = () => r(s.map(() => [])); }));
+  const again = { id: 'llm', name: 'AI', analyze: (s: string[]) => s.map(() => []) };
+  analyzer.update('하나.');
+  const reading = analyzer.refine();
+  analyzer.setDeep(null);
+  analyzer.setDeep(again);
+  answer();
+  await reading;
+  expect(last().done).toBe(false);
+  await analyzer.refine();
+  expect(last()).toMatchObject({ refined: 1, done: true });
+  analyzer.update('');
+});

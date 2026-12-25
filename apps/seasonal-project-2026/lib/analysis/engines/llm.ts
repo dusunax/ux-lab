@@ -1,5 +1,5 @@
 // LLM 엔진(클라이언트 쪽). /api/analyze에 문장만 보낸다. 키·모델·프롬프트는 서버에만 있다.
-import type { AiUsage, Engine } from '../types';
+import type { AiStatus, Engine } from '../types';
 
 const ENDPOINT = '/api/analyze';
 const TIMEOUT_MS = 25000;
@@ -26,13 +26,28 @@ export function createLlmEngine(): Engine {
   };
 }
 
-// 서버에서 AI 분석을 쓸 수 있는지와 오늘 사용량
-export async function loadAiStatus(): Promise<{ enabled?: boolean; usage?: AiUsage }> {
+// 확인하지 못했으면 null
+export async function loadAiStatus(): Promise<AiStatus | null> {
   try {
     const response = await fetch(ENDPOINT);
-    return response.ok ? await response.json() : {};
+    return response.ok ? await response.json() : null;
   } catch (error) {
     console.error('AI 분석 설정 확인 실패:', error);
-    return {};
+    return null;
+  }
+}
+
+export async function saveAiOn(account: string, on: boolean): Promise<'saved' | 'signed-out' | 'failed'> {
+  try {
+    const response = await fetch(ENDPOINT, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ account, on }),
+    });
+    if (response.ok) return 'saved';
+    return response.status === 401 || response.status === 409 ? 'signed-out' : 'failed';
+  } catch (error) {
+    console.error('AI 분석 설정 저장 실패:', error);
+    return 'failed';
   }
 }

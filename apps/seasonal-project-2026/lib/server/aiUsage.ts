@@ -1,7 +1,9 @@
-// AI 분석 사용량(서버 전용). 설계는 docs/llm-plan.md의 "저장 구조"에 있다.
+// AI 분석 설정과 사용량(서버 전용). 설계는 docs/llm-plan.md의 "저장 구조"에 있다.
+//   (:User {aiOnAt})                사용자가 AI 분석을 켠 시각. 없으면 꺼져 있어 글을 AI에 보내지 않는다
 //   (:User {aiDate, aiSentences})  오늘 보낸 문장 수. 한도를 지키는 데만 쓰고 지난 날짜는 남기지 않는다
 //   (:AiLog {date, users, limitUsers, requests, failures, sentences, chars, tokens, durationMs})
 //     모든 사용자의 하루 합계. 사용자를 알 수 있는 값은 적지 않고, 어떤 노드와도 잇지 않는다
+import type { ManagedTransaction } from 'neo4j-driver';
 import type { AiUsage } from '../analysis/types';
 import { loadReadingsJson, mergeReadings, parseReadings, type Readings } from './aiReadings';
 import { journalIdOf } from './journalStore';
@@ -42,12 +44,34 @@ export type Reservation = Quota & {
   limited: boolean; // 한도 때문에 보내지 못한 문장이 있다
 };
 
+async function isAiOn(tx: ManagedTransaction, userId: string): Promise<boolean> {
+  const result = await tx.run('MATCH (u:User {id: $userId}) RETURN u.aiOnAt IS NOT NULL AS isOn', { userId });
+  return Boolean(result.records[0]?.get('isOn'));
+}
+
+// 끄면 저장한 분석 결과도 지운다. 이 세션이 쓸 수 있는 사용자가 없으면 false
+export async function setAiOn(user: SessionUser, on: boolean): Promise<boolean> {
+  return write(async (tx) => {
+    if (!(await lockUser(tx, user))) return false;
+    if (on) {
+      await tx.run('MATCH (u:User {id: $userId}) SET u.aiOnAt = coalesce(u.aiOnAt, $now)', { userId: user.id, now: new Date().toISOString() });
+    } else {
+      await tx.run(
+        'MATCH (u:User {id: $userId}) REMOVE u.aiOnAt WITH u MATCH (u)-[:OWNS]->(j:Journal) REMOVE j.aiReadings',
+        { userId: user.id },
+      );
+    }
+    return true;
+  });
+}
+
 // 저장된 결과가 없는 문장만 골라, AI에 보내기 전에 사용량을 더한다. 사용자를 잠근 채 읽고 써서 동시에 보내도 한도를 넘지 않는다.
-// 이 세션이 쓸 수 있는 사용자가 없으면 null
-export async function reserveSentences(user: SessionUser, sentences: string[], version: string): Promise<Reservation | null> {
+// 이 세션이 쓸 수 있는 사용자가 없으면 null, AI 분석을 켜지 않았으면 'off'
+export async function reserveSentences(user: SessionUser, sentences: string[], version: string): Promise<Reservation | 'off' | null> {
   const date = koreaDate();
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return null;
+    if (!(await isAiOn(tx, user.id))) return 'off';
     const result = await tx.run(
       'MATCH (u:User {id: $userId}) RETURN u.aiDate AS date, coalesce(u.aiSentences, 0) AS sentences',
       { userId: user.id },
@@ -67,24 +91,25 @@ export async function reserveSentences(user: SessionUser, sentences: string[], v
 }
 
 // 새로 읽은 결과를 저장한다. 다시 읽어 합치므로 두 탭이 동시에 저장해도 한쪽이 사라지지 않는다.
-// 저장하지 못해도 분석 결과는 돌려줘야 하므로 던지지 않는다
+// AI가 읽는 동안 껐으면 저장하지 않는다. 저장하지 못해도 분석 결과는 돌려줘야 하므로 던지지 않는다
 export async function saveReadings(user: SessionUser, version: string, fresh: Readings): Promise<void> {
   try {
     await write(async (tx) => {
-      if (await lockUser(tx, user)) await mergeReadings(tx, journalIdOf(user.id), version, fresh);
+      if ((await lockUser(tx, user)) && (await isAiOn(tx, user.id))) await mergeReadings(tx, journalIdOf(user.id), version, fresh);
     });
   } catch (error) {
     console.error('AI 분석 결과를 저장하지 못했다.', error);
   }
 }
 
-// 계정 팝업에 보여 줄 오늘 사용량
-export async function loadUsage({ id, since }: SessionUser): Promise<AiUsage> {
+// 계정 팝업에 보여 줄 설정과 오늘 사용량. 이 세션이 쓸 수 있는 사용자가 없으면 null
+export async function loadAiSettings({ id, since }: SessionUser): Promise<{ on: boolean; usage: AiUsage } | null> {
   const result = await read((tx) => tx.run(
-    `${OWN_USER} AND u.aiDate = $today RETURN u.aiSentences AS used`,
+    `${OWN_USER} RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used`,
     { userId: id, since, today: koreaDate() },
   ));
-  return { used: result.records[0]?.get('used') ?? 0, limit: DAILY_SENTENCES };
+  const row = result.records[0];
+  return row ? { on: row.get('isOn'), usage: { used: row.get('used'), limit: DAILY_SENTENCES } } : null;
 }
 
 export interface AiCall {

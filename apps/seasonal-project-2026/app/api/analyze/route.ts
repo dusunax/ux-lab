@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 import { canSend, MAX_CHARS, MAX_SENTENCES } from '../../../lib/analysis/batch';
 import { normalizeMentions } from '../../../lib/analysis/graph';
 import type { Readings } from '../../../lib/server/aiReadings';
-import { loadUsage, logAiCall, msUntilReset, reserveSentences, saveReadings } from '../../../lib/server/aiUsage';
-import { accountsEnabled, SIGN_IN_REQUIRED, sessionUser } from '../../../lib/server/auth';
+import { loadAiSettings, logAiCall, msUntilReset, reserveSentences, saveReadings, setAiOn } from '../../../lib/server/aiUsage';
+import { accountsEnabled, authorizeWrite, SIGN_IN_REQUIRED, sessionUser } from '../../../lib/server/auth';
 import { analyzeWithLlm, llmConfig, readingsVersion } from './llm';
 
 const countChars = (sentences: string[]) => sentences.reduce((sum, s) => sum + s.length, 0);
@@ -18,15 +18,38 @@ const validSentences = (value: unknown): value is string[] => Array.isArray(valu
 // 사용자마다 하루 한도를 세므로 로그인도 설정돼 있어야 한다
 const aiEnabled = () => llmConfig().enabled && accountsEnabled();
 
-// 클라이언트가 AI 엔진을 붙일지와 오늘 사용량을 묻는다. 로그인한 사용자만 쓴다. 키·모델 이름은 돌려주지 않는다.
+// GET → { enabled: false } | { enabled: true, on, usage }. enabled는 이 사용자가 AI 분석을 쓸 수 있는지, on은 켰는지다.
+// 로그인한 사용자만 쓴다. 키·모델 이름은 돌려주지 않는다.
 export async function GET() {
   const user = aiEnabled() ? await sessionUser() : null;
   if (!user) return NextResponse.json({ enabled: false });
   try {
-    return NextResponse.json({ enabled: true, usage: await loadUsage(user) });
+    const settings = await loadAiSettings(user);
+    return NextResponse.json(settings ? { enabled: true, ...settings } : { enabled: false });
   } catch (error) {
-    console.error('Neo4j에서 AI 사용량을 읽지 못했다.', error);
-    return NextResponse.json({ enabled: true });
+    console.error('Neo4j에서 AI 설정을 읽지 못했다.', error);
+    return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
+  }
+}
+
+// PUT { account, on } → AI 분석을 켜거나 끈다
+export async function PUT(request: Request) {
+  if (!aiEnabled()) return NextResponse.json({ error: 'llm-disabled' }, { status: 503 });
+  let body: { account?: unknown; on?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
+  }
+  const auth = await authorizeWrite(body?.account);
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (typeof body.on !== 'boolean') return NextResponse.json({ error: 'invalid-on' }, { status: 400 });
+  try {
+    if (!(await setAiOn(auth.user, body.on))) return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Neo4j에 AI 설정을 저장하지 못했다.', error);
+    return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
   }
 }
 
@@ -54,6 +77,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'store-unavailable' }, { status: 503 });
   }
   if (!reservation) return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
+  if (reservation === 'off') return NextResponse.json({ error: 'ai-off' }, { status: 403 });
 
   const { saved, toRead, limited } = reservation;
   const fresh: Readings = new Map();
