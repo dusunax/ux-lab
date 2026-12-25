@@ -153,11 +153,12 @@ export function startApp() {
     journalMarks.show(marks);
   });
   function cleanUpConstellations() {
+    if (!quiet) return; // 쓰는 중에 잠깐 뜬 별로 되살리지 않는다
     const present = new Set(latest.nodes.map((n) => n.id));
     const back = cleanupNotice.takeBack(present);
     if (back.length) cnames.restore(back);
     // AI 엔진만 찾는 별도 있으므로, 그 엔진이 있으면 모든 문장을 다듬은 뒤에 본다
-    if (!quiet || !engineChecked || !lastStatus || (analyzer.hasDeep && lastStatus.refined < lastStatus.total)) return;
+    if (!engineChecked || !lastStatus || (analyzer.hasDeep && lastStatus.refined < lastStatus.total)) return;
     const before = settled;
     settled = { text: input.value, graph: latest };
     if (!before || before.text === input.value) return;

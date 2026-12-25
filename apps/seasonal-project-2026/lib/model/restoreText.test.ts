@@ -19,9 +19,19 @@ describe('restoreText', () => {
     expect(run(e.after, [{ edit: e, sentences: ['바다를 봤다.'] }])).toEqual([e.before, '바다를 봤다.']);
   });
 
-  it('다른 말로 바꿨으면 바꾸기 전으로 돌린다', () => {
+  it('다른 말로 바꿨으면 바꾼 글을 남기고 문장을 되살린다', () => {
     const e = edit('바다를 봤다.', '하늘을 봤다.');
-    expect(run(e.after, [{ edit: e, sentences: ['바다를 봤다.'] }])).toEqual(['바다를 봤다.', '바다를']);
+    expect(run(e.after, [{ edit: e, sentences: ['바다를 봤다.'] }])).toEqual(['하늘을 봤다.\n바다를 봤다.', '바다를 봤다.']);
+  });
+
+  it('지우면서 마침표 없이 이어 쓴 글도 남긴다', () => {
+    const e = edit('여행을 갔다. 바다를 봤다.', '여행을 갔다. 친구와 이야기를 나누었다');
+    expect(run(e.after, [{ edit: e, sentences: ['바다를 봤다.'] }])[0]).toBe('여행을 갔다. 바다를 봤다. 친구와 이야기를 나누었다');
+  });
+
+  it('다른 문장 안에 같은 말이 있어도 문장을 쪼개지 않는다', () => {
+    const e = edit('바다 여행을 갔다\n바다\n산에 갔다\n집에 왔다', '바다 여행을 갔다\n바다', 2);
+    expect(run(e.after, [{ edit: e, sentences: ['산에 갔다'] }])[0]).toBe('바다 여행을 갔다\n바다\n산에 갔다');
   });
 
   it('지운 뒤에 앞뒤로 쓴 글은 남긴다', () => {

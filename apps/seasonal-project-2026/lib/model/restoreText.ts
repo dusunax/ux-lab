@@ -34,11 +34,11 @@ function put({ text, marks }: Restored, from: number, to: number, added: string)
 
 const isGap = (char: string | undefined) => char === undefined || /\s/.test(char);
 
-// 고친 자리를 고치기 전으로 돌린다. 새로 쓴 문장이 있거나 그 자리를 또 고쳤으면 null
+// 고친 자리를 고치기 전으로 돌린다. 새로 쓴 글이 있으면 지우지 않도록 null
 function revert(state: Restored, { before, after }: TextEdit, all: boolean): Restored | null {
   const cut = changed(before, after);
   const removed = before.slice(cut.start, cut.fromEnd);
-  if (/[.!?。…\n]/.test(after.slice(cut.start, cut.toEnd))) return null;
+  if (after.slice(cut.start, cut.toEnd).trim()) return null;
   if (!all && splitSentences(removed).length > 1) return null;
   const later = changed(after, state.text);
   let shift = 0;
@@ -54,22 +54,33 @@ function revert(state: Restored, { before, after }: TextEdit, all: boolean): Res
   return put(state, from, to, lead + removed + trail);
 }
 
+// 문장의 자리. 다른 문장 안에 든 같은 말을 집지 않게 앞에서부터 문장 차례대로 찾는다
+function find(text: string, sentence: string): number {
+  let at = 0;
+  for (const s of splitSentences(text)) {
+    at = text.indexOf(s, at);
+    if (s === sentence) return at;
+    at += s.length;
+  }
+  return -1;
+}
+
 // 문장 하나를 원래 앞뒤에 있던 문장 옆에 넣는다
 function insert(state: Restored, before: string, sentence: string): Restored {
   const now = new Set(splitSentences(state.text));
   if (now.has(sentence)) return state;
   const all = splitSentences(before);
   const index = all.indexOf(sentence);
-  const at = before.indexOf(sentence);
+  const at = find(before, sentence);
   const gap = (space: string | undefined) => (space?.includes('\n') ? '\n' : ' ');
   const previous = all.slice(0, index).reverse().find((s) => now.has(s));
   if (previous) {
-    const end = state.text.indexOf(previous) + previous.length;
+    const end = find(state.text, previous) + previous.length;
     return put(state, end, end, gap(before.slice(0, at).match(/\s+$/)?.[0]) + sentence);
   }
   const next = all.slice(index + 1).find((s) => now.has(s));
   if (next) {
-    const start = state.text.indexOf(next);
+    const start = find(state.text, next);
     return put(state, start, start, sentence + gap(before.slice(at + sentence.length).match(/^\s+/)?.[0]));
   }
   const end = state.text.length;
