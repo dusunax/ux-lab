@@ -182,7 +182,9 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     const p = toLocal(event);
     const dx = p.x - drag.startX;
     const dy = p.y - drag.startY;
-    if (Math.hypot(dx, dy) > CLICK_TOLERANCE) drag.moved = true;
+    // 누르는 손가락은 조금씩 밀린다. 그때마다 끌기로 보면 고르거나 풀 때 전체 별이 흔들린다
+    if (!drag.moved && Math.hypot(dx, dy) <= CLICK_TOLERANCE) return;
+    drag.moved = true;
     if (drag.group) {
       // 별자리 별들을 모양 그대로 함께 옮긴다
       drag.group.forEach(({ node, x, y }) => Object.assign(node, { fx: x + dx, fy: y + dy, x: x + dx, y: y + dy }));
