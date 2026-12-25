@@ -1,5 +1,5 @@
 // 별자리 이름 짓기: 고른 별과 선으로 이어진 별들을 한 별자리로 보고 이름을 붙인다.
-// 구성원은 이름 지을 때의 모습으로 고정해 저장한다(lib/model/constellations.ts). 가운데 별 하나에 별자리 하나다.
+// 구성원은 이름 지을 때의 모습으로 고정해 저장한다(lib/model/constellations.ts). 중심별 하나에 별자리 하나다.
 import type { GraphNode } from '../analysis/types';
 import { $ } from '../dom';
 import {
@@ -7,21 +7,19 @@ import {
   fillMembers,
   newId,
   readConstellations,
-  removeAbsent,
-  restoreRemoved,
   writeConstellations,
 } from '../model/constellations';
 
 export const NAME_MAX = 20;
 const SUFFIX = '자리';
 
-// 추천 이름: 가운데 별 이름에 '자리'를 붙인다. 이미 '자리'로 끝나면 그대로 쓴다
+// 추천 이름: 중심별 이름에 '자리'를 붙인다. 이미 '자리'로 끝나면 그대로 쓴다
 export function suggestName(label: string): string {
   return label.endsWith(SUFFIX) ? label : `${label}${SUFFIX}`;
 }
 
 interface NamesOptions {
-  // 가운데 별과 선으로 이어진 별들. 그 별이 지금 하늘에 없으면 null
+  // 중심별과 선으로 이어진 별들. 그 별이 지금 하늘에 없으면 null
   membersOf: (anchor: string) => string[] | null;
   onChange: (records: readonly ConstellationRecord[]) => void;
 }
@@ -124,14 +122,14 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
       save();
       render();
     },
-    // 가운데 별이 하늘에 없는 별자리를 지우고, 지운 별자리를 돌려준다
-    removeAbsent(present: ReadonlySet<string>): ConstellationRecord[] {
-      const removed = removeAbsent(records, present);
-      if (removed.length) save();
-      return removed;
+    // 중심별이 사라진 별자리들을 지운다
+    removeMany(gone: readonly ConstellationRecord[]) {
+      gone.forEach((r) => removeAt(records.indexOf(r)));
+      save();
+      render();
     },
     restore(removed: readonly ConstellationRecord[]) {
-      restoreRemoved(records, removed);
+      records.push(...removed);
       save();
       render();
     },

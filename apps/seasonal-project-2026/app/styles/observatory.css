@@ -154,7 +154,9 @@ h1 {
   border-radius: 3px;
 }
 
+.journal { position: relative; display: flex; flex: 1; min-height: 0; }
 textarea {
+  position: relative; /* 배경색 층 위에 놓는다 */
   flex: 1;
   width: 100%;
   resize: none;
@@ -170,6 +172,22 @@ textarea {
   scrollbar-width: thin;
   scrollbar-color: rgba(228, 217, 200, 0.18) transparent;
 }
+
+/* 글자 배치가 textarea와 같아야 한다 */
+.journal-marks {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  padding: 0 0.5rem 0 1rem;
+  font: 0.98rem/var(--line) var(--font-hand);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  pointer-events: none;
+}
+.journal-marks[hidden] { display: none; }
+.journal-marks mark { padding: 0.25rem 0; border-radius: 3px; background: rgba(240, 214, 143, 0.24); color: transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 textarea::placeholder { color: rgba(228, 217, 200, 0.28); }
 textarea:focus-visible { box-shadow: inset 2px 0 0 rgba(240, 214, 143, 0.5); }
@@ -367,7 +385,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   bottom: calc(1.5rem + 44px);
   z-index: 2;
   width: min(300px, calc(100% - 3rem));
-  padding: 0.8rem 1rem;
+  padding: 0.7rem 1rem;
   background: rgba(8, 10, 20, 0.92);
   border: 1px solid rgba(201, 168, 106, 0.4);
   border-radius: 4px;
@@ -375,9 +393,30 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   line-height: 1.6;
 }
 .cleanup-notice p { margin: 0; }
-.cleanup-notice .cleanup-names { margin: 0.2rem 0 0; color: var(--accent); overflow-wrap: anywhere; }
-.cleanup-actions { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
-.cleanup-actions .ghost { border-color: rgba(228, 217, 200, 0.45); color: var(--ink); } /* 못 누르는 버튼처럼 보이지 않게 한다 */
+/* 네 줄 반이 보인다. 잘린 줄이 더 있다는 표시가 된다 */
+.cleanup-list { list-style: none; margin: 0.2rem 0 0; padding: 0; max-height: 9rem; overflow-y: auto; }
+.cleanup-list li { display: flex; align-items: center; gap: 0.45rem; height: 2rem; white-space: nowrap; }
+.cleanup-list strong { font: 400 0.92rem var(--font-title); letter-spacing: 0.06em; color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+.cleanup-anchor { min-width: 2.5em; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
+/* 이름과 중심별 사이의 별. 한 번 반짝이고 빛이 꺼져 테두리만 남는다 */
+.cleanup-star { flex: none; width: 13px; height: 13px; animation: star-out 1.6s ease-out; }
+.cleanup-star svg { display: block; fill: var(--time); fill-opacity: 0; stroke: var(--time); stroke-opacity: 0.6; animation: star-fade 1.6s ease-out; }
+@keyframes star-out { 0% { scale: 1; } 25% { scale: 1.5; } 100% { scale: 1; } }
+@keyframes star-fade { 0%, 25% { fill-opacity: 1; stroke-opacity: 1; } }
+.cleanup-undo {
+  flex: none;
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border-color: rgba(228, 217, 200, 0.45);
+  background: none;
+  color: var(--ink);
+  font-size: 0.72rem;
+}
+.cleanup-undo-all { display: block; margin-top: 0.4rem; }
+.cleanup-undo-all[hidden] { display: none; }
+.cleanup-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.cleanup-close { flex: none; margin: -0.3rem -0.4rem -0.3rem 0; padding: 0.5rem; border: 0; background: none; color: var(--star); }
+.cleanup-close svg { display: block; width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.6; }
 /* 같은 자리에 목록이 열려 있는 동안은 비켜 준다 */
 .clist:not([hidden]) ~ #cleanup-notice { display: none; }
 /* 밤하늘이 좁아 오른쪽 상세 패널과 겹칠 때도 비켜 준다. 300 + 340 + 양쪽 여백 24씩보다 조금 넓게 잡는다 */
@@ -407,7 +446,6 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .clist-pick:disabled { cursor: default; }
 .clist-pick strong { font: 400 0.95rem var(--font-title); letter-spacing: 0.1em; color: var(--accent); }
 .clist-meta { font: 0.68rem var(--font-mono); color: rgba(241, 236, 226, 0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.absent .clist-meta { white-space: normal; } /* 지워진다는 안내가 잘리지 않게 한다 */
 .clist-remove {
   flex: none;
   padding: 0.15rem 0.5rem;
@@ -877,7 +915,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   }
   .drawer-scrim[hidden] { display: none; }
 
-  textarea { min-height: 10rem; }
+  .journal { min-height: 10rem; }
   h1 { font-size: 2.1rem; }
   .legend { left: 1rem; right: 1rem; justify-content: flex-start; top: 1rem; }
   .account-btn { right: 1rem; }
@@ -889,6 +927,13 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .clist { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); max-height: calc(100% - 64px - 11rem); }
   .cleanup-notice { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); }
   .sky-wrap:has(.detail:not([hidden])) #cleanup-notice { display: none; }
+  /* 알림이 들어오면 낮은 화면에서는 내용이 넘친다. 서랍 안을 스크롤하고, 알림은 아래쪽에 붙여 버튼이 늘 보이게 한다 */
+  .paper-body { overflow-y: auto; margin: -0.6rem -1.25rem 0; padding: 0.6rem 1.25rem 0; } /* 여백은 램프 빛과 포커스 테두리가 잘리지 않을 만큼 */
+  .paper-body > * { flex-shrink: 0; }
+  #cleanup-notice-paper { position: sticky; bottom: 0; z-index: 1; }
+  #cleanup-notice-paper:empty { display: none; }
+  #cleanup-notice-paper .cleanup-notice { position: static; width: auto; background: rgb(8, 10, 20); }
+  #cleanup-notice-paper .cleanup-list { max-height: 5rem; }
   .detail { bottom: calc(64px + 0.75rem); max-height: calc(100% - 64px - 6rem - 44px); }
   /* 좁은 화면에서는 별과 이름을 줄여 겹침을 덜어 준다 */
   .node .body { scale: 0.7; }
@@ -896,5 +941,5 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edge, #sky .edge.lit, .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp { animation: none; }
+  .edge, #sky .edge.lit, .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
 }

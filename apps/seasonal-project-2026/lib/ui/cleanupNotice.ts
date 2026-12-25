@@ -1,38 +1,105 @@
-// 지운 별자리 알림. 별자리 목록 버튼 바로 위에 뜨고, 닫을 때까지 남는다.
-// 다른 탭이나 기기에서 쓰는 중에 지워졌을 수도 있어, 닫기 전에는 되돌릴 수 있다.
+// 지운 별자리 알림. 별자리 목록 버튼 바로 위에 뜨고, 닫을 때까지 남는다. 모바일에서 서랍이 밤하늘을 가리면 입력창 아래에 뜬다.
+// 한 줄에 별자리 하나씩 두고 줄마다 되돌릴 수 있다. 떠 있는 동안 더 지워지면 줄을 더한다.
 import { $, create } from '../dom';
+import type { ConstellationRecord } from '../model/constellations';
+import type { TextEdit } from '../model/restoreText';
 
-const MAX_NAMES = 3;
-
-export function cleanupMessage(names: readonly string[]): string {
-  const rest = names.length - MAX_NAMES;
-  return `지운 별자리: ${names.slice(0, MAX_NAMES).join(', ')}${rest > 0 ? ` 외 ${rest}개` : ''}`;
+// 지운 별자리와, 함께 사라진 글
+export interface Removed {
+  record: ConstellationRecord;
+  sentences: string[]; // 중심별이 나온 문장
+  edit: TextEdit;
 }
 
-export function showCleanupNotice(names: readonly string[], onUndo: () => void) {
-  const holder = $('#cleanup-notice');
+const STAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1Q8.8 7.2 15 8 8.8 8.8 8 15 7.2 8.8 1 8 7.2 7.2 8 1z" /></svg>';
+
+const CLOSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>';
+
+export function cleanupMessage(count: number): string {
+  return `중심별이 사라진 별자리${count > 1 ? ` ${count}개` : ''}를 지웠어요.`;
+}
+
+export function initCleanupNotice(onUndo: (removed: Removed[]) => void) {
+  let inPaper = false;
+  const holder = () => $(inPaper ? '#cleanup-notice-paper' : '#cleanup-notice');
+  // 누른 버튼이 사라진 뒤 포커스를 옮길 곳. 서랍이 열려 있으면 목록 버튼은 가려져 있다
+  const nearby = () => $(inPaper ? '#journal' : '#clist-btn');
+  const rows = new Map<string, { item: Removed; row: HTMLLIElement }>();
   const button = (text: string, onClick: () => void, className = '') => {
     const element = create('button', { text, className });
     element.type = 'button';
     element.addEventListener('click', onClick);
     return element;
   };
-  const closeButton = button('확인', () => {
-    holder.replaceChildren();
-    $('#clist-btn').focus(); // 누른 버튼이 사라지므로 옆의 목록 버튼으로 옮긴다
-  });
-  const undoButton = button('되돌리기', () => {
-    onUndo();
-    message.textContent = '별자리를 되돌렸어요. 다음에 열 때도 가운데 별이 없으면 다시 지워요.';
-    namesLine.remove();
-    undoButton.remove();
-    closeButton.focus();
-  }, 'ghost');
-  const message = create('p', { text: '가운데 별이 글에서 사라진 별자리를 지웠어요.' });
-  const namesLine = create('p', { className: 'cleanup-names', text: cleanupMessage(names) });
-  holder.replaceChildren(create('div', { className: 'cleanup-notice' }, [
-    message,
-    namesLine,
-    create('div', { className: 'cleanup-actions' }, [closeButton, undoButton]),
-  ]));
+
+  const message = create('p');
+  const list = create('ul', { className: 'cleanup-list' });
+  const undoAll = button('모두 되돌리기', () => undo([...rows.keys()]), 'cleanup-undo cleanup-undo-all');
+  const closeButton = button('', () => {
+    clear();
+    nearby().focus();
+  }, 'cleanup-close');
+  closeButton.innerHTML = CLOSE;
+  closeButton.setAttribute('aria-label', '알림 닫기');
+  const box = create('div', { className: 'cleanup-notice' }, [
+    create('div', { className: 'cleanup-head' }, [message, closeButton]),
+    list,
+    undoAll,
+  ]);
+
+  function render() {
+    if (!rows.size) return box.remove();
+    message.textContent = cleanupMessage(rows.size);
+    undoAll.hidden = rows.size < 2;
+    if (!box.isConnected) holder().append(box);
+  }
+
+  function take(ids: string[]): Removed[] {
+    const taken = ids.map((id) => rows.get(id)!);
+    taken.forEach(({ item, row }) => {
+      row.remove();
+      rows.delete(item.record.id);
+    });
+    render();
+    return taken.map(({ item }) => item);
+  }
+
+  function undo(ids: string[]) {
+    const index = [...rows.keys()].indexOf(ids[0]);
+    onUndo(take(ids));
+    // 누른 버튼이 사라지므로 같은 자리의 다음 줄, 없으면 위 줄, 다 되돌렸으면 가까운 곳으로 옮긴다
+    const rest = list.querySelectorAll('button');
+    (rest[Math.min(index, rest.length - 1)] ?? nearby()).focus({ preventScroll: true });
+  }
+
+  function clear() {
+    take([...rows.keys()]);
+  }
+
+  return {
+    add(removed: readonly Removed[]) {
+      removed.forEach((item) => {
+        const { record } = item;
+        const star = create('span', { className: 'cleanup-star' });
+        star.innerHTML = STAR;
+        const undoButton = button('되돌리기', () => undo([record.id]), 'cleanup-undo');
+        undoButton.setAttribute('aria-label', `${record.name} 되돌리기`);
+        const row = create('li', {}, [
+          create('strong', { text: record.name }), star, create('span', { className: 'cleanup-anchor', text: record.anchor }), undoButton,
+        ]);
+        rows.set(record.id, { item, row });
+        list.append(row);
+      });
+      render();
+    },
+    // 중심별이 다시 뜬 줄을 빼고, 뺀 별자리를 돌려준다
+    takeBack(present: ReadonlySet<string>): ConstellationRecord[] {
+      return take([...rows.keys()].filter((id) => present.has(rows.get(id)!.item.record.anchor))).map(({ record }) => record);
+    },
+    clear,
+    place(paper: boolean) {
+      inPaper = paper;
+      if (rows.size) holder().append(box);
+    },
+  };
 }

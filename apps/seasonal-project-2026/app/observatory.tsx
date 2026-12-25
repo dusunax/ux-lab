@@ -37,7 +37,13 @@ export default function Observatory() {
                 <p className="hint">같은 문장에 나온 말끼리 선으로 이어져요.<br /><code>#태그</code>로 별을 직접 띄울 수 있어요.</p>
               </header>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
-              <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
+              <div className="journal">
+                {/* 되돌린 글의 배경색(lib/ui/journalMarks.ts) */}
+                <div id="journal-marks" className="journal-marks" aria-hidden="true" hidden></div>
+                <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
+              </div>
+              {/* 모바일에서 서랍을 열고 쓰는 동안에는 지운 별자리 알림이 여기에 뜬다 */}
+              <div id="cleanup-notice-paper" role="status"></div>
               <footer className="actions">
                 <button id="sample" type="button">예시 보기</button>
                 <button id="clear" type="button" className="danger">
