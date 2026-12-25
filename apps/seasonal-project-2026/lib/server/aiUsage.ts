@@ -49,17 +49,14 @@ async function isAiOn(tx: ManagedTransaction, userId: string): Promise<boolean> 
   return Boolean(result.records[0]?.get('isOn'));
 }
 
-// 이 세션이 쓸 수 있는 사용자가 없으면 false
+// 꺼도 저장한 결과는 남긴다. 다시 켤 때 같은 문장을 또 보내면 한도를 두 번 쓴다. 이 세션이 쓸 수 있는 사용자가 없으면 false
 export async function setAiOn(user: SessionUser, on: boolean): Promise<boolean> {
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return false;
     if (on) {
       await tx.run('MATCH (u:User {id: $userId}) SET u.aiOnAt = coalesce(u.aiOnAt, $now)', { userId: user.id, now: new Date().toISOString() });
     } else {
-      await tx.run(
-        'MATCH (u:User {id: $userId}) REMOVE u.aiOnAt WITH u MATCH (u)-[:OWNS]->(j:Journal) REMOVE j.aiReadings',
-        { userId: user.id },
-      );
+      await tx.run('MATCH (u:User {id: $userId}) REMOVE u.aiOnAt', { userId: user.id });
     }
     return true;
   });
