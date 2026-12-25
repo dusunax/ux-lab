@@ -842,7 +842,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   100% { transform: scale(1); filter: brightness(1); }
 }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes edge-fade { from { opacity: 0; } }
+/* opacity는 선마다 따로 합성해서 선이 많으면 느리다 */
+@keyframes edge-fade { from { stroke-opacity: 0; } }
 /* 무늬 한 주기(--flow)만큼 밀어 끊김 없이 반복한다 */
 @keyframes edge-flow { to { stroke-dashoffset: var(--flow, -14); } }
 @keyframes star-twinkle {
@@ -973,8 +974,11 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   /* 좁은 화면에서는 별과 이름을 줄여 겹침을 덜어 준다 */
   .node .body { scale: 0.7; }
   .node .label { font-size: 11px; translate: -4px 0; }
+  /* 휴대폰에서는 별이 한꺼번에 뜰 때 끊기지 않게 나타나는 효과를 뺀다 */
+  .edge, .edge[class*='rel-'], .node .pop { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edge, #sky .edge.lit, .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
+  .edge { animation: none !important; } /* 관계 선과 고른 선의 규칙이 더 구체적이라 !important가 필요하다 */
+  .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
 }
