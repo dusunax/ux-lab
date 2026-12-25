@@ -58,3 +58,68 @@ test('AI가 읽는 중에 글을 더 써도 같은 문장을 다시 보내지 �
   expect(last).toMatchObject({ refined: 2, total: 2, pending: false });
   vi.useRealTimers();
 });
+
+function setup(analyze: (sentences: string[]) => unknown, paused?: () => boolean) {
+  const sent: string[][] = [];
+  const seen: AnalyzeStatus[] = [];
+  const analyzer = createAnalyzer({
+    fast: { id: 'fast', name: '규칙', analyze: (sentences) => sentences.map(() => []) },
+    deep: { id: 'llm', name: 'AI', paused, analyze: (sentences) => { sent.push(sentences); return analyze(sentences); } },
+    idleMs: 60_000,
+    onResult: (_, status) => { seen.push(status); },
+    onError: () => {},
+  });
+  return { analyzer, sent, seen, last: () => seen[seen.length - 1] };
+}
+const lines = (n: number) => Array.from({ length: n }, (_, i) => `문장 ${i}.`).join('\n');
+
+test('긴 글은 40문장씩 차례로 보내고, 올 때마다 반영한다', async () => {
+  const { analyzer, sent, seen, last } = setup((s) => s.map(() => []));
+  analyzer.update(lines(90));
+  expect(last().done).toBe(false);
+  await analyzer.refine();
+  expect(sent.map((s) => s.length)).toEqual([40, 40, 10]);
+  expect([...new Set(seen.map((s) => s.refined))]).toEqual([0, 40, 80, 90]);
+  expect(last()).toMatchObject({ pending: false, done: true });
+  analyzer.update('');
+});
+
+test('응답에서 빠진 문장은 바로 다시 보내지 않고, 읽기는 끝난 것으로 본다', async () => {
+  const { analyzer, sent, last } = setup((s) => s.map((_, i) => (i === 0 ? null : [])));
+  analyzer.update(lines(3));
+  await analyzer.refine();
+  expect(sent).toHaveLength(1);
+  expect(last()).toMatchObject({ refined: 2, total: 3, done: true });
+  analyzer.update('');
+});
+
+test('실패하면 남은 묶음을 보내지 않고 끝낸다', async () => {
+  const { analyzer, sent, last } = setup(() => Promise.reject(new Error('실패')));
+  analyzer.update(lines(90));
+  await analyzer.refine();
+  expect(sent).toHaveLength(1);
+  expect(last()).toMatchObject({ refined: 0, pending: false, done: true });
+  analyzer.update('');
+});
+
+test('한도에 닿으면 그 차례만 마치고, 다음 입력부터 보내지 않는다', async () => {
+  let paused = false;
+  const { analyzer, sent, last } = setup((s) => { paused = true; return s.map(() => null); }, () => paused);
+  analyzer.update(lines(50));
+  await analyzer.refine();
+  expect(sent.map((s) => s.length)).toEqual([40, 10]); // 뒤 묶음에 저장된 결과가 있을 수 있다
+  analyzer.update(lines(51));
+  expect(last().done).toBe(true);
+  await analyzer.refine();
+  expect(sent).toHaveLength(2);
+  analyzer.update('');
+});
+
+test('너무 긴 문장은 보내지 않고, 정리를 미루지도 않는다', async () => {
+  const { analyzer, sent, last } = setup((s) => s.map(() => []));
+  analyzer.update('가'.repeat(501));
+  expect(last().done).toBe(true);
+  await analyzer.refine();
+  expect(sent).toEqual([]);
+  analyzer.update('');
+});

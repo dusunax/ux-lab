@@ -1,6 +1,8 @@
 // 서버 전용: OpenRouter(OpenAI 호환 Chat Completions)로 문장마다 말을 뽑는다.
 // 이 파일은 Route Handler에서만 import한다. 키는 process.env에서만 읽고 응답에 담지 않는다.
 
+import { createHash } from 'node:crypto';
+
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const TIMEOUT_MS = 20000;
 
@@ -28,16 +30,22 @@ export function llmConfig() {
   return { apiKey, model, enabled };
 }
 
-function parseResponse(content: string, count: number): LlmMention[][] {
+// 모델이나 프롬프트가 바뀌면 달라진다. 저장한 결과를 계속 써도 되는지 가린다
+export function readingsVersion(): string {
+  return createHash('sha256').update(`${llmConfig().model}\n${SYSTEM_PROMPT}`).digest('hex').slice(0, 16);
+}
+
+// 응답에서 빠진 문장의 자리는 null이다
+function parseResponse(content: string, count: number): (LlmMention[] | null)[] {
   const json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-  const result: LlmMention[][] = Array.from({ length: count }, () => []);
+  const result: (LlmMention[] | null)[] = Array(count).fill(null);
   for (const s of json.sentences ?? []) {
     if (Number.isInteger(s?.i) && s.i >= 0 && s.i < count && Array.isArray(s.mentions)) result[s.i] = s.mentions;
   }
   return result;
 }
 
-export async function analyzeWithLlm(sentences: string[]): Promise<{ mentions: LlmMention[][]; tokens: number }> {
+export async function analyzeWithLlm(sentences: string[]): Promise<{ mentions: (LlmMention[] | null)[]; tokens: number }> {
   const { apiKey, model } = llmConfig();
   const response = await fetch(OPENROUTER_URL, {
     method: 'POST',

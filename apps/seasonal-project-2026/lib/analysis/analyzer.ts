@@ -1,12 +1,13 @@
 // 분석기: 빠른 엔진(규칙)으로 즉시 그리고, 깊은 엔진(LLM)이 붙으면 쉬는 동안 문장 단위로 다듬는다.
 //
-// - 깊은 엔진 결과는 문장 문자열을 키로 캐시한다. 바뀐 문장만 보내고, 결과가 올 때까지 빠른 엔진 결과로 채운다.
+// - 깊은 엔진 결과는 문장 문자열을 키로 캐시한다. 바뀐 문장만 한 묶음씩 차례로 보내고, 결과가 올 때까지 빠른 엔진 결과로 채운다.
 // - 깊은 엔진이 실패하면 빠른 엔진 결과를 그대로 둔다(그래프가 비지 않는다).
+import { canSend, takeBatch } from './batch';
 import { buildGraph, normalizeMentions, splitSentences } from './graph';
 import type { AnalyzeStatus, Engine, Graph, Mention } from './types';
 
 const DEFAULT_IDLE_MS = 2500;
-const CACHE_LIMIT = 500;
+const CACHE_LIMIT = 5000; // 1만 자 글에 들어갈 수 있는 문장 수. 이보다 작으면 읽은 문장을 잊고 다시 보낸다
 
 interface AnalyzerOptions {
   fast: Engine;
@@ -31,6 +32,7 @@ export function createAnalyzer({
   let text = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   let reading = false; // 깊은 엔진의 답을 기다리는 중
+  let finished: string | null = null; // 끝까지 읽어 본 글. 실패했거나 빠진 문장이 있어도 다음에 고칠 때까지 다시 보내지 않는다
 
   function compose(sentences: string[]) {
     const fastMentions = normalizeMentions(fast.analyze(sentences), sentences);
@@ -39,10 +41,14 @@ export function createAnalyzer({
     return { graph: buildGraph(sentences, mentions), refined, total: sentences.length };
   }
 
+  // 깊은 엔진에 보낼 문장
+  const unread = () => [...new Set(splitSentences(text))].filter((s) => !deepCache.has(s) && canSend(s));
+
   function emit() {
     const { graph, refined, total } = compose(splitSentences(text));
+    const done = !reading && (!deep || Boolean(deep.paused?.()) || finished === text || unread().length === 0);
     const engine = refined > 0 && deep ? deep.id : fast.id;
-    onResult(graph, { engine, refined, total, pending: reading });
+    onResult(graph, { engine, refined, total, pending: reading, done });
   }
 
   function remember(sentence: string, mentions: Mention[]) {
@@ -54,23 +60,29 @@ export function createAnalyzer({
 
   async function refine() {
     const engine = deep;
-    const missing = [...new Set(splitSentences(text).filter((s) => !deepCache.has(s)))];
+    let rest = unread();
     // 보낸 문장은 이미 하루 한도에 더해졌다. 답을 버리거나 겹쳐 보내면 한도를 두 번 쓴다
-    if (!engine || reading || missing.length === 0) return;
+    if (!engine || reading || engine.paused?.() || rest.length === 0) return;
     const sentText = text;
     reading = true;
-    emit();
     try {
-      const raw = await engine.analyze(missing);
-      const rows: unknown[] = Array.isArray(raw) ? raw : [];
-      // 하루 한도를 넘어 AI가 읽지 않은 문장은 null로 온다. 규칙 결과를 그대로 둔다
-      normalizeMentions(rows, missing).forEach((mentions, i) => {
-        if (Array.isArray(rows[i])) remember(missing[i], mentions);
-      });
+      // 도중에 한도에 닿아도 이 글은 끝까지 묻는다. 뒤 묶음에 저장된 결과가 있으면 서버가 돌려준다
+      while (rest.length && text === sentText) {
+        emit();
+        const batch = takeBatch(rest);
+        rest = rest.slice(batch.length);
+        const raw = await engine.analyze(batch);
+        const rows: unknown[] = Array.isArray(raw) ? raw : [];
+        // AI가 읽지 않은 문장은 null로 온다. 규칙 결과를 그대로 둔다
+        normalizeMentions(rows, batch).forEach((mentions, i) => {
+          if (Array.isArray(rows[i])) remember(batch[i], mentions);
+        });
+      }
     } catch (error) {
       onError(`${engine.name} 분석 실패, 규칙 결과를 유지한다:`, error);
     }
     reading = false;
+    if (text === sentText) finished = text;
     emit();
     if (text !== sentText) schedule(); // 기다리는 동안 바뀐 글
   }
@@ -90,6 +102,7 @@ export function createAnalyzer({
     // 깊은 엔진은 나중에(서버 설정을 확인한 뒤) 붙을 수 있다
     setDeep(next) {
       deep = next;
+      if (text) emit(); // 아직 읽지 않았다는 상태를 알린다
       schedule();
     },
     get hasDeep() {

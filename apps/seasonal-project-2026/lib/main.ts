@@ -14,7 +14,7 @@ import { initJournalMarks } from './ui/journalMarks';
 import { initCleanupNotice } from './ui/cleanupNotice';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { restoreText } from './model/restoreText';
-import { type ConstellationRecord, readConstellations } from './model/constellations';
+import { type ConstellationRecord, lostByEdit, readConstellations } from './model/constellations';
 import {
   changedElsewhere, clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markEdited, markUnsynced, saveUsername,
 } from './model/remoteStore';
@@ -160,13 +160,13 @@ export function startApp() {
     const present = new Set(latest.nodes.map((n) => n.id));
     const back = cleanupNotice.takeBack(present);
     if (back.length) cnames.restore(back);
-    // AI 엔진만 찾는 별도 있으므로, 그 엔진이 있으면 모든 문장을 다듬은 뒤에 본다
-    if (!engineChecked || !lastStatus || (analyzer.hasDeep && lastStatus.refined < lastStatus.total)) return;
+    // AI 엔진만 찾는 별도 있으므로, 그 엔진이 있으면 이 글을 끝까지 읽은 뒤에 본다
+    if (!engineChecked || !lastStatus || !lastStatus.done) return;
     const before = settled;
     settled = { text: input.value, graph: latest };
     if (!before || before.text === input.value) return;
     const was = new Map(before.graph.nodes.map((n) => [n.id, n]));
-    const gone = records.filter((r) => was.has(r.anchor) && !present.has(r.anchor));
+    const gone = lostByEdit(records, before.graph, latest);
     if (!gone.length) return;
     const edit = { before: before.text, after: input.value, count: gone.length };
     cnames.removeMany(gone);
