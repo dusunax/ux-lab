@@ -2,15 +2,20 @@
 // 처음 열 때 무엇을 남길지는 syncDecision.ts가 정하고, 그다음부터는 바뀔 때마다 잠깐 기다렸다가 원격 저장소에도 쓴다.
 import type { ConstellationRecord } from './constellations';
 import { readStored, store, STORAGE_KEYS } from '../storage';
+import { newId } from './user';
 
 const SAVE_DELAY_MS = 2000;
 const SAVE_TIMEOUT_MS = 20000;
+const MAX_KNOWN = 50; // 서버는 글과 별자리를 합쳐 100개까지 받는다
+
+export type Versions = Record<'journal' | 'constellations', string>;
 
 export interface RemoteState {
   account: string | null; // 로그인하지 않았으면 null
   username: string;
   journal: { text: string; updatedAt: string } | null;
   constellations: ConstellationRecord[];
+  versions: Versions;
 }
 
 // 켜져 있지 않거나 닿지 않으면 null
@@ -25,6 +30,7 @@ export async function fetchRemote(): Promise<RemoteState | null> {
       username: data.username ?? '',
       journal: data.journal ?? null,
       constellations: Array.isArray(data.constellations) ? data.constellations : [],
+      versions: data.versions ?? { journal: '', constellations: '' },
     };
   } catch {
     return null;
@@ -67,6 +73,30 @@ export async function deleteAccount(account: string): Promise<'deleted' | 'signe
 // 원격 저장소에 닿지 못한 동안 쓴 글이 다음에 열 때 옛 값으로 덮이지 않게 한다
 export function markUnsynced() {
   store(STORAGE_KEYS.unsynced, '1');
+}
+
+export function markEdited() {
+  store(STORAGE_KEYS.edited, new Date().toISOString());
+  markUnsynced();
+}
+
+// 이 브라우저가 아는 계정의 버전: 마지막으로 맞춘 버전과, 그 뒤 보냈지만 저장됐는지 듣지 못한 버전들.
+// 응답을 받지 못한 내 저장을 다른 기기의 것으로 잘못 보지 않게 한다
+type Known = Record<keyof Versions, string[]>;
+
+function readKnown(): Known | null {
+  try {
+    const known = JSON.parse(readStored(STORAGE_KEYS.known) ?? 'null');
+    return Array.isArray(known?.journal) && Array.isArray(known?.constellations) ? known : null;
+  } catch {
+    return null;
+  }
+}
+
+// 이 브라우저가 마지막으로 맞춘 뒤 다른 기기나 탭에서 계정의 글을 바꿨는지. 맞춘 기록이 없으면 바꾼 것으로 본다
+export function changedElsewhere(versions: Versions): boolean {
+  const known = readKnown();
+  return !known || !known.journal.includes(versions.journal) || !known.constellations.includes(versions.constellations);
 }
 
 export function clearUnsynced() {
@@ -152,35 +182,61 @@ function debounced(send: () => Promise<Response>, label: string, onSaved: () => 
   };
 }
 
-// onSignedOut: 세션이 끝났거나 다른 탭에서 계정이 바뀌어 더 저장할 수 없을 때 한 번 부른다
-export function createRemoteSync(account: string, onSignedOut: () => void) {
+interface SyncOptions {
+  account: string;
+  versions: Versions; // 지금 맞춘 계정의 버전
+  // 둘 중 하나를 한 번만 부르고, 그 뒤로는 저장하지 않는다
+  onSignedOut: () => void; // 세션이 끝났거나 다른 탭에서 계정이 바뀌었다
+  onChanged: () => void; // 다른 기기나 탭에서 계정의 글을 바꿨다
+}
+
+export function createRemoteSync({ account, versions, onSignedOut, onChanged }: SyncOptions) {
+  let known: Known = { journal: [versions.journal], constellations: [versions.constellations] };
+  const storeKnown = () => store(STORAGE_KEYS.known, JSON.stringify(known));
+  storeKnown();
   let text = '';
   let records: readonly ConstellationRecord[] = [];
   let stopped = false;
+  const requests = new Set<Promise<Response>>();
   const stop = () => {
     stopped = true;
     journal.cancel();
     constellations.cancel();
   };
-  const put = async (path: string, body: object) => {
-    const response = await fetch(path, {
+  const put = async (part: keyof Versions, body: object) => {
+    const base = part === 'journal' ? known.journal : [...known.constellations, ...known.journal];
+    const version = newId();
+    const [synced, ...sent] = known[part];
+    known = { ...known, [part]: [synced, ...sent.slice(2 - MAX_KNOWN), version] };
+    storeKnown();
+    const request = fetch(`/api/${part}`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ account, ...body }), // 서버는 세션과 같은지 비교만 한다
+      body: JSON.stringify({ account, base, version, ...body }), // account는 서버가 세션과 비교만 한다
       keepalive: true,
       signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });
-    if ((response.status === 401 || response.status === 409) && !stopped) {
+    requests.add(request);
+    const response = await request.finally(() => requests.delete(request));
+    if (stopped) return response;
+    if (response.ok) {
+      known = { ...known, [part]: known[part].slice(Math.max(0, known[part].indexOf(version))) };
+      storeKnown();
+    } else if (response.status === 401 || response.status === 409) {
       stop();
       onSignedOut();
+    } else if (response.status === 412) {
+      stop();
+      await Promise.allSettled(requests); // 함께 보낸 저장이 뒤늦게 끝나 다른 기기의 것으로 보이지 않게 한다
+      onChanged();
     }
     return response;
   };
   const settle = () => {
     if (journal.saved && constellations.saved) clearUnsynced();
   };
-  const journal = debounced(() => put('/api/journal', { text }), '일지', settle);
-  const constellations = debounced(() => put('/api/constellations', { constellations: records }), '별자리', settle);
+  const journal = debounced(() => put('journal', { text }), '일지', settle);
+  const constellations = debounced(() => put('constellations', { constellations: records }), '별자리', settle);
   window.addEventListener('pagehide', () => {
     if (stopped) return;
     journal.sendNow();
@@ -189,13 +245,19 @@ export function createRemoteSync(account: string, onSignedOut: () => void) {
   return {
     saveJournal(next: string) {
       if (stopped) return;
+      storeKnown(); // 다른 탭이 저장했어도, 이 글이 바탕으로 삼은 버전을 남긴다
       text = next;
       journal.schedule();
     },
     saveConstellations(next: readonly ConstellationRecord[]) {
       if (stopped) return;
+      storeKnown();
       records = next;
       constellations.schedule();
+    },
+    // 다른 탭이 저장해 둔 글을 올리기 전에, 그 글이 바탕으로 삼은 버전으로 바꾼다
+    adoptKnown() {
+      known = readKnown() ?? known;
     },
     async flush(): Promise<boolean> {
       const saved = await Promise.all([journal.flush(), constellations.flush()]);
