@@ -1,5 +1,5 @@
 // 고른 별의 관측 기록: 나온 문장, 관계, 함께 나온 말
-import type { Graph, GraphNode, Relation } from '../analysis/types';
+import type { Graph, GraphNode, MentionType, Relation } from '../analysis/types';
 import { $, create } from '../dom';
 import { catalogId } from '../sky/catalog';
 
@@ -46,10 +46,16 @@ function highlightSentence(sentence: string, surfaces: Set<string>): HTMLParagra
 interface DetailOptions {
   getGraph: () => Graph;
   onPick: (id: string) => void;
+  onType: (id: string, type: MentionType) => void;
 }
 
-export function createDetail({ getGraph, onPick }: DetailOptions) {
+export function createDetail({ getGraph, onPick, onType }: DetailOptions) {
   const panel = $('#detail');
+  const typeSelect = $<HTMLSelectElement>('#detail-type');
+  let current: GraphNode | null = null;
+  typeSelect.addEventListener('change', () => {
+    if (current) onType(current.id, typeSelect.value as MentionType);
+  });
   // 모바일에서 밤하늘 버튼이 패널 위로 비켜 설 수 있게 패널 높이를 알린다
   new ResizeObserver(() => {
     panel.parentElement?.style.setProperty('--detail-h', `${panel.offsetHeight}px`);
@@ -57,12 +63,14 @@ export function createDetail({ getGraph, onPick }: DetailOptions) {
 
   return function renderDetail(node: GraphNode | null, neighborIds: string[]) {
     panel.hidden = !node;
+    current = node;
     if (!node) return;
     const graph = getGraph();
     const byId = new Map(graph.nodes.map((n) => [n.id, n]));
     panel.className = `detail t-${node.type}`;
     $('#detail-title').textContent = node.label;
     $('#detail-id').textContent = catalogId(node.label);
+    typeSelect.value = node.type;
     $('#detail-meta').textContent = `${node.count}번 · 문장 ${node.sentences.size}개`;
     $('#detail-sentences').replaceChildren(
       ...[...node.sentences].map((i) => highlightSentence(graph.sentences[i] ?? '', node.surfaces)),

@@ -1,5 +1,5 @@
 // 일지 그래프 저장소(서버 전용). 모델:
-//   (:User {id, username, createdAt})-[:OWNS]->(:Journal {id, year, text, updatedAt, textVersion, constellationsVersion, aiReadings})
+//   (:User {id, username, createdAt})-[:OWNS]->(:Journal {id, year, text, starTypes, updatedAt, textVersion, constellationsVersion, aiReadings})
 //   (:Journal)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, journalId, label, type, catalogId, month})
 //   (:Journal)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
 //   (:Journal)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
@@ -9,6 +9,7 @@ import { buildGraph, normalizeMentions, splitSentences } from '../analysis/graph
 import { rulesEngine } from '../analysis/engines/rules';
 import type { RelationType } from '../analysis/types';
 import type { ConstellationRecord } from '../model/constellations';
+import { starTypesFromJson, type StarTypes } from '../model/starTypes';
 import { catalogId } from '../sky/catalog';
 import type { ManagedTransaction } from 'neo4j-driver';
 import { loadReadingsJson, pruneReadings, storeReadingsJson } from './aiReadings';
@@ -22,10 +23,10 @@ const PREDICATE: Record<RelationType, string> = { with: 'P710', at: 'P276', when
 export const journalIdOf = (userId: string) => `${userId}:${JOURNAL_YEAR}`;
 
 // 원문 → 저장할 문장·개체·언급·관계. 화면과 같은 규칙(별 개수 제한 포함)을 따른다
-export function analyzeForStore(text: string) {
+export function analyzeForStore(text: string, starTypes: StarTypes = []) {
   const sentences = splitSentences(text);
   const mentions = normalizeMentions(rulesEngine.analyze(sentences), sentences);
-  const graph = buildGraph(sentences, mentions);
+  const graph = buildGraph(sentences, mentions, new Map(starTypes));
   const kept = new Map(graph.nodes.map((n) => [n.id, n]));
   const entities = graph.nodes.map((n) => ({
     label: n.id, type: n.type, catalogId: catalogId(n.label), month: n.month ?? null,
@@ -45,6 +46,7 @@ export function analyzeForStore(text: string) {
 
 export interface StoredJournal {
   text: string;
+  starTypes: StarTypes;
   updatedAt: string;
 }
 
@@ -74,7 +76,7 @@ export async function loadJournal(userId: string): Promise<{
     // 읽는 사이 저장되면 옛 버전에 새 글이 붙도록 버전부터 읽는다. 반대면 바뀐 것을 놓친다
     const versions = await loadVersions(tx, journalId);
     const j = await tx.run(
-      'MATCH (:User {id: $userId})-[:OWNS]->(j:Journal {id: $journalId}) RETURN j.text AS text, j.updatedAt AS updatedAt',
+      'MATCH (:User {id: $userId})-[:OWNS]->(j:Journal {id: $journalId}) RETURN j.text AS text, j.starTypes AS starTypes, j.updatedAt AS updatedAt',
       { userId, journalId },
     );
     const c = await tx.run(
@@ -87,7 +89,7 @@ export async function loadJournal(userId: string): Promise<{
     );
     const row = j.records[0];
     return {
-      journal: row ? { text: row.get('text') ?? '', updatedAt: row.get('updatedAt') ?? '' } : null,
+      journal: row ? { text: row.get('text') ?? '', starTypes: starTypesFromJson(row.get('starTypes')), updatedAt: row.get('updatedAt') ?? '' } : null,
       constellations: c.records
         .filter((r) => r.get('anchor'))
         .map((r) => ({
@@ -100,10 +102,12 @@ export async function loadJournal(userId: string): Promise<{
 }
 
 // 한 트랜잭션에서 그 일지의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다.
-export async function saveJournal(user: SessionUser, text: string, { base, version }: SaveVersion): Promise<SaveResult> {
+export async function saveJournal(
+  user: SessionUser, text: string, starTypes: StarTypes, { base, version }: SaveVersion,
+): Promise<SaveResult> {
   const userId = user.id;
   const journalId = journalIdOf(userId);
-  const data = analyzeForStore(text);
+  const data = analyzeForStore(text, starTypes);
   const updatedAt = new Date().toISOString();
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return 'signed-out';
@@ -111,9 +115,9 @@ export async function saveJournal(user: SessionUser, text: string, { base, versi
     await tx.run(
       `MATCH (u:User {id: $userId})
        MERGE (j:Journal {id: $journalId})
-       SET j.year = $year, j.text = $text, j.updatedAt = $updatedAt, j.textVersion = $version
+       SET j.year = $year, j.text = $text, j.starTypes = $starTypes, j.updatedAt = $updatedAt, j.textVersion = $version
        MERGE (u)-[:OWNS]->(j)`,
-      { userId, journalId, year: JOURNAL_YEAR, text, updatedAt, version },
+      { userId, journalId, year: JOURNAL_YEAR, text, starTypes: JSON.stringify(starTypes), updatedAt, version },
     );
     const readings = await loadReadingsJson(tx, journalId);
     if (readings) await storeReadingsJson(tx, journalId, pruneReadings(readings, data.sentences.map((s) => s.text)));

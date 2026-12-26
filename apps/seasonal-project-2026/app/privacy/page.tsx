@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         <p className="privacy-date">2026년 12월 26일부터 적용돼요.</p>
 
         <h2>로그인하지 않았을 때</h2>
-        <p>글과 별자리는 지금 쓰는 브라우저에만 저장돼요.</p>
+        <p>글과 직접 고른 별 종류, 별자리는 지금 쓰는 브라우저에만 저장돼요.</p>
 
         <h2>로그인했을 때 저장하는 정보</h2>
         <p>다른 기기에서도 글을 이어 쓸 수 있게 아래 정보를 저장해요.</p>
@@ -29,6 +29,7 @@ export default function PrivacyPage() {
           <li>Google 계정을 구분하는 고유 번호</li>
           <li>유저네임과 가입한 시각</li>
           <li>쓴 글과 글에서 뽑은 낱말, 낱말 사이의 관계</li>
+          <li>직접 고른 별 종류</li>
           <li>이름 지은 별자리</li>
           <li>글과 별자리를 마지막으로 저장한 시각</li>
         </ul>
@@ -57,7 +58,7 @@ export default function PrivacyPage() {
         <h2>보관과 삭제</h2>
         <p>로그인해서 저장한 정보는 직접 지울 때까지 보관해요.</p>
         <ul>
-          <li>글: 일지의 &lsquo;모두 지우기&rsquo;로 지워요.</li>
+          <li>글과 직접 고른 별 종류: 일지의 &lsquo;모두 지우기&rsquo;로 지워요.</li>
           <li>별자리: 별자리 목록에서 하나씩 지워요.</li>
           <li>계정 정보 전체: 계정 팝업의 &lsquo;계정 삭제&rsquo;로 한 번에 지워요. 바로 지워지고 되돌릴 수 없어요.</li>
         </ul>

@@ -18,6 +18,7 @@ import { type ConstellationRecord, lostByEdit, readConstellations } from './mode
 import {
   changedElsewhere, clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markEdited, markUnsynced, saveUsername,
 } from './model/remoteStore';
+import { readStarTypes, type StarTypes, withStarType, writeStarTypes } from './model/starTypes';
 import { decideSync, type Snapshot } from './model/syncDecision';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
@@ -81,6 +82,7 @@ export function startApp() {
   // 로그인했을 때만 붙는다
   let remote: ReturnType<typeof createRemoteSync> | null = null;
   let records: readonly ConstellationRecord[] = [];
+  let starTypes: StarTypes = readStarTypes();
   let applyingRemote = false; // 저장소 값을 화면에 옮기는 중에는 못 올린 변경으로 세지 않는다
   let lastText: string | null = null;
   let lastRecords: string | null = null;
@@ -123,7 +125,21 @@ export function startApp() {
       remote?.saveConstellations(next);
     },
   });
-  const renderDetail = createDetail({ getGraph: () => latest, onPick: pick });
+  const renderDetail = createDetail({
+    getGraph: () => latest,
+    onPick: pick,
+    onType(id, type) {
+      commitInput();
+      setStarTypes(withStarType(starTypes, id, type));
+      markEdited();
+      remote?.saveJournal(input.value, starTypes);
+    },
+  });
+  function setStarTypes(next: StarTypes) {
+    starTypes = next;
+    writeStarTypes(next);
+    analyzer.setTypes(next);
+  }
   const analyzer = createAnalyzer({
     fast: rulesEngine,
     onResult(graph, status) {
@@ -200,7 +216,7 @@ export function startApp() {
     store(STORAGE_KEYS.journal, input.value);
     if (lastText !== null && input.value !== lastText && !applyingRemote) markEdited();
     lastText = input.value;
-    remote?.saveJournal(input.value);
+    remote?.saveJournal(input.value, starTypes);
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -224,8 +240,9 @@ export function startApp() {
     input.value = text;
     journalMarks.hide();
     if (!text) pick(null);
+    waitForQuiet(); // 종류를 비울 때 이전 글의 별이 새 글의 별로 남지 않게 먼저 멈춘다
+    setStarTypes([]);
     refresh();
-    waitForQuiet();
     input.focus();
   }
   $('#sample').addEventListener('click', (event) => {
@@ -297,6 +314,7 @@ export function startApp() {
   });
 
   input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
+  analyzer.setTypes(starTypes);
   refresh();
   primed = true;
 
@@ -411,7 +429,7 @@ export function startApp() {
   function forgetAccount() {
     leaving = true;
     // 다른 탭은 계정 표시가 지워지는 것을 보고 새로고침하므로 맨 뒤에 지운다
-    [STORAGE_KEYS.journal, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.known, STORAGE_KEYS.edited, STORAGE_KEYS.account]
+    [STORAGE_KEYS.journal, STORAGE_KEYS.starTypes, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.known, STORAGE_KEYS.edited, STORAGE_KEYS.account]
       .forEach(removeStored);
   }
 
@@ -424,7 +442,7 @@ export function startApp() {
       if (hasUnsynced()) {
         // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
         remote.adoptKnown();
-        remote.saveJournal(readStored(STORAGE_KEYS.journal) ?? '');
+        remote.saveJournal(readStored(STORAGE_KEYS.journal) ?? '', readStarTypes());
         const stored = readConstellations();
         remote.saveConstellations(stored.writable ? stored.records : records);
       }
@@ -461,7 +479,7 @@ export function startApp() {
   });
 
   // 계정이나 다른 탭의 값을 이 화면에 옮긴다
-  function applyValues({ text, constellations }: Snapshot) {
+  function applyValues({ text, starTypes: types, constellations }: Snapshot) {
     primed = false; // 불러온 별은 새로 뜬 별처럼 울리지 않는다
     applyingRemote = true;
     // 앞 글에서 지운 별자리를 이 글에 되살리지 않는다
@@ -470,6 +488,7 @@ export function startApp() {
     cleanupNotice.clear();
     journalMarks.hide();
     input.value = text.slice(0, MAX_CHARS);
+    setStarTypes(types);
     refresh();
     cnames.replaceAll(constellations);
     applyingRemote = false;
@@ -478,14 +497,14 @@ export function startApp() {
     primed = true;
   }
 
-  const localValues = (): Snapshot => ({ text: input.value, constellations: records });
+  const localValues = (): Snapshot => ({ text: input.value, starTypes, constellations: records });
 
   // 다른 탭이 그사이 저장한 값이 있으면 이 화면에 옮긴다. 낡은 값을 보고 정하지 않게 한다
   function adoptStored() {
     commitInput();
     const text = readStored(STORAGE_KEYS.journal) ?? input.value;
     const { records: constellations, writable } = readConstellations();
-    const stored = { text, constellations: writable ? constellations : records };
+    const stored = { text, starTypes: readStarTypes(), constellations: writable ? constellations : records };
     if (JSON.stringify(stored) !== JSON.stringify(localValues())) applyValues(stored);
   }
 
@@ -502,7 +521,7 @@ export function startApp() {
     adoptStored();
     const last = readStored(STORAGE_KEYS.account);
     let action = decideSync({
-      remote: stored.journal && { text: stored.journal.text, constellations: stored.constellations },
+      remote: stored.journal && { text: stored.journal.text, starTypes: stored.journal.starTypes, constellations: stored.constellations },
       local: localValues(),
       owner: last === null ? 'unknown' : last === stored.account ? 'same' : 'other',
       unsynced: hasUnsynced(),
@@ -518,18 +537,18 @@ export function startApp() {
       if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
     }
     if (action === 'pull') {
-      applyValues({ text: stored.journal?.text ?? '', constellations: stored.constellations });
+      applyValues({ text: stored.journal?.text ?? '', starTypes: stored.journal?.starTypes ?? [], constellations: stored.constellations });
       store(STORAGE_KEYS.edited, stored.journal?.updatedAt ?? '');
     }
     // 브라우저의 별자리를 읽지 못했으면 빈 목록이 계정의 별자리를 덮지 않게, 계정의 것을 이어 쓴다
-    else if (!readConstellations().writable) applyValues({ text: input.value, constellations: stored.constellations });
+    else if (!readConstellations().writable) applyValues({ text: input.value, starTypes, constellations: stored.constellations });
     // 올리다가 탭을 닫아도 다음에 열 때 다시 올리도록, 계정을 적기 전에 표시한다
     if (action === 'push') markUnsynced();
     else clearUnsynced();
     store(STORAGE_KEYS.account, stored.account);
     remote = createRemoteSync({ account: stored.account, versions: stored.versions, onSignedOut: expire, onChanged: () => void reconnect() });
     if (action === 'push') {
-      remote.saveJournal(input.value);
+      remote.saveJournal(input.value, starTypes);
       remote.saveConstellations(records);
     }
     return true;

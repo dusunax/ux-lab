@@ -16,7 +16,7 @@ export const RELATION_PRIORITY: RelationType[] = ['cause', 'with', 'at', 'when']
 
 const MAX_NODES = 90;
 const LINK_WINDOW = 2;
-const MAX_LABEL_LENGTH = 20;
+export const MAX_LABEL_LENGTH = 20;
 
 // 시간 단어는 바깥 고리(1~12월) 위 고정 위치를 갖는다. 값은 월 단위 위치.
 export const TIME_WORDS: Record<string, number> = {
@@ -53,6 +53,13 @@ export function normalizeMentions(raw: unknown, sentences: string[]): Mention[][
       return [{ label, type: m.type, surface, role: isRole(m.role) ? m.role : undefined }];
     });
   });
+}
+
+// 고른 종류와 맞지 않는 역할은 뺀다. 장소가 아닌 말에 장소 관계가 남지 않게 한다
+function withChosenType(mention: Mention, chosen?: ReadonlyMap<string, MentionType>): Mention {
+  const type = chosen?.get(mention.label.toLowerCase());
+  if (!type || type === mention.type) return mention;
+  return { ...mention, type, role: mention.role === 'cause' && type !== 'emotion' ? 'cause' : undefined };
 }
 
 type Nodes = Map<string, GraphNode>;
@@ -131,18 +138,21 @@ function linkSentence(ids: string[], nodes: Nodes, edges: Edges) {
   });
 }
 
-// MAX_NODES를 넘으면 "그 밖의 말"만 덜 나온 순으로 뺀다. 다른 종류는 빼지 않아 MAX_NODES를 넘을 수 있다
-function limitNodes(nodes: Nodes): GraphNode[] {
+// MAX_NODES를 넘으면 "그 밖의 말"만 덜 나온 순으로 뺀다. 다른 종류와 직접 고른 별은 빼지 않아 MAX_NODES를 넘을 수 있다
+function limitNodes(nodes: Nodes, chosen?: ReadonlyMap<string, MentionType>): GraphNode[] {
+  const removable = (n: GraphNode) => n.type === 'topic' && !chosen?.has(n.id);
   const all = [...nodes.values()];
-  const anchored = all.filter((n) => n.type !== 'topic');
+  const anchored = all.filter((n) => !removable(n));
   const topics = all
-    .filter((n) => n.type === 'topic')
+    .filter(removable)
     .sort((a, b) => b.count - a.count || a.order - b.order)
     .slice(0, Math.max(0, MAX_NODES - anchored.length));
   return [...anchored, ...topics];
 }
 
-export function buildGraph(sentences: string[], mentionsBySentence: Mention[][]): Graph {
+export function buildGraph(
+  sentences: string[], mentionsBySentence: Mention[][], chosenTypes?: ReadonlyMap<string, MentionType>,
+): Graph {
   const nodes: Nodes = new Map();
   const edges: Edges = new Map();
   let order = 0;
@@ -150,7 +160,8 @@ export function buildGraph(sentences: string[], mentionsBySentence: Mention[][])
   mentionsBySentence.forEach((mentions, si) => {
     const ids: string[] = [];
     const entries: Entry[] = [];
-    mentions.forEach((mention) => {
+    mentions.forEach((read) => {
+      const mention = withChosenType(read, chosenTypes);
       const id = upsertNode(nodes, mention, si, order);
       order += 1;
       if (ids[ids.length - 1] !== id) ids.push(id);
@@ -160,7 +171,7 @@ export function buildGraph(sentences: string[], mentionsBySentence: Mention[][])
     relateSentence(entries, edges);
   });
 
-  const kept = limitNodes(nodes);
+  const kept = limitNodes(nodes, chosenTypes);
   const keptIds = new Set(kept.map((n) => n.id));
   const keptEdges = [...edges.values()]
     .filter((e) => keptIds.has(e.source) && keptIds.has(e.target))

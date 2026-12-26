@@ -1,5 +1,6 @@
 // 일지 저장소 API. Neo4j 접속 정보는 서버 환경변수에만 있고, 브라우저에는 켜졌는지만 알린다.
 import { NextResponse } from 'next/server';
+import { parseStarTypes } from '../../../lib/model/starTypes';
 import { accountsEnabled, authorizeWrite, SIGN_IN_REQUIRED, sessionUser } from '../../../lib/server/auth';
 import { loadJournal, saveJournal } from '../../../lib/server/journalStore';
 import { loadUsername } from '../../../lib/server/userStore';
@@ -23,11 +24,11 @@ export async function GET() {
   }
 }
 
-// PUT /api/journal { account, text, base, version } → 서버가 원문을 다시 분석해 그래프를 쓴다.
+// PUT /api/journal { account, text, starTypes, base, version } → 서버가 원문을 다시 분석해 그래프를 쓴다.
 // 저장된 버전이 base에 없으면 다른 기기에서 바꾼 것이라 덮지 않고 412로 답한다
 export async function PUT(request: Request) {
   if (!accountsEnabled()) return NextResponse.json({ error: 'store-disabled' }, { status: 503 });
-  let body: { account?: unknown; text?: unknown; base?: unknown; version?: unknown };
+  let body: { account?: unknown; text?: unknown; starTypes?: unknown; base?: unknown; version?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -36,10 +37,12 @@ export async function PUT(request: Request) {
   const auth = await authorizeWrite(body.account);
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   if (!validText(body.text)) return NextResponse.json({ error: 'invalid-text' }, { status: 400 });
+  const starTypes = parseStarTypes(body.starTypes ?? []);
+  if (!starTypes) return NextResponse.json({ error: 'invalid-star-types' }, { status: 400 });
   const version = parseSaveVersion(body);
   if (!version) return NextResponse.json({ error: 'invalid-version' }, { status: 400 });
   try {
-    const result = await saveJournal(auth.user, body.text, version);
+    const result = await saveJournal(auth.user, body.text, starTypes, version);
     if (result === 'signed-out') return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
     if (result === 'changed') return NextResponse.json({ error: 'changed-elsewhere' }, { status: 412 });
     return NextResponse.json({ ok: true });

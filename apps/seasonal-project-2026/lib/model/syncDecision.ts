@@ -1,8 +1,10 @@
 // 로그인한 뒤 계정의 글과 이 브라우저의 글 중 무엇을 남길지 정한다.
 import type { ConstellationRecord } from './constellations';
+import type { StarTypes } from './starTypes';
 
 export interface Snapshot {
   text: string;
+  starTypes: StarTypes;
   constellations: readonly ConstellationRecord[];
 }
 
@@ -24,10 +26,12 @@ const constellationKey = ({ constellations }: Snapshot) => JSON.stringify(
   constellations.map((c) => JSON.stringify([c.anchor, c.name, [...new Set([c.anchor, ...c.members])].sort()])).sort(),
 );
 
-const isSame = (a: Snapshot, b: Snapshot) => a.text === b.text && constellationKey(a) === constellationKey(b);
+const starTypesKey = ({ starTypes }: Snapshot) => JSON.stringify(starTypes.map((t) => JSON.stringify(t)).sort());
+
+const isSame = (a: Snapshot, b: Snapshot) => a.text === b.text && starTypesKey(a) === starTypesKey(b) && constellationKey(a) === constellationKey(b);
 
 export function decideSync({ remote, local, owner, unsynced, changed }: SyncInput): SyncAction {
-  const account = remote ?? { text: '', constellations: [] };
+  const account = remote ?? { text: '', starTypes: [], constellations: [] };
   if (isSame(account, local)) return 'none';
   if (isEmpty(local) && owner !== 'same') return 'pull';
   if (owner === 'same' && remote) {

@@ -1,6 +1,6 @@
 // 규칙 엔진: 형태소 분석 결과와 사전·조사 규칙으로 문장마다 말(언급)을 뽑는다.
 // 동기로 바로 끝나서, 입력하는 즉시 별이 뜬다. 엔진 계약은 ../types.ts 참고.
-import { TIME_WORDS } from '../graph';
+import { MAX_LABEL_LENGTH, TIME_WORDS } from '../graph';
 import type { Engine, Mention, MentionType, Role } from '../types';
 import { analyzeWord, isConnectiveSeo, stripJosa } from './morph';
 import { isStopword, ONE_CHAR_NOUNS } from './stopwords';
@@ -124,6 +124,25 @@ function matchLatin(raw: string): Term | null {
   return { id: word[0].replace(/[.,-]+$/, ''), type: 'topic' };
 }
 
+// 큰따옴표로 감싼 여러 어절을 한 토큰으로 묶는다. 대사는 별 이름이 아니므로 따옴표만 벗겨 풀어서 읽는다.
+const QUOTED_RE = /["“]([^"“”]+)["”]([^\s"“”]*)/g;
+const SAID_RE = /^이?(라고|라며|라면서)[가-힣]*/;
+const SPACE = '\u0000';
+
+function isSpeech(quoted: string, after: string): boolean {
+  const last = quoted.split(/\s+/).at(-1) ?? '';
+  return /[.!?…~]$/.test(last) || SAID_RE.test(after) || after.startsWith('하고')
+    || analyzeWord(last).pos !== 'noun' || matchEmotion(last) !== null;
+}
+
+function tokenize(sentence: string): string[] {
+  return sentence.replace(QUOTED_RE, (_, inner: string, after: string) => {
+    const quoted = inner.trim();
+    const isTitle = /\s/.test(quoted) && quoted.length <= MAX_LABEL_LENGTH && !isSpeech(quoted, after);
+    return ` ${isTitle ? `"${quoted.replace(/\s/g, SPACE)}"` : quoted}${after.replace(SAID_RE, '')}`;
+  }).split(/\s+/);
+}
+
 // 형태소 분석 결과에서 명사만 별 후보로 남긴다.
 function matchHangul(raw: string): Term | null {
   const { base, pos, josa, suffix } = analyzeWord(raw);
@@ -143,6 +162,10 @@ export function toTerm(token: string): Term | null {
   if (token.startsWith('#')) {
     const tag = token.slice(1).replace(/[^\p{L}\p{N}_-]/gu, '');
     return tag ? { id: tag, type: 'topic', surface: tag } : null;
+  }
+  if (token.includes(SPACE)) {
+    const title = token.slice(1, token.lastIndexOf('"')).replaceAll(SPACE, ' ');
+    return { id: title, type: 'topic', surface: title };
   }
   const raw = token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   if (!raw) return null;
@@ -173,7 +196,7 @@ function roleOf(term: Term): Role | undefined {
 
 // 문장 하나를 언급 목록으로 바꾼다.
 function analyzeSentence(sentence: string): Mention[] {
-  const tokens = sentence.split(/\s+/);
+  const tokens = tokenize(sentence);
   const mentions: Mention[] = [];
   let clauseStart = 0;
   tokens.forEach((token, ti) => {
