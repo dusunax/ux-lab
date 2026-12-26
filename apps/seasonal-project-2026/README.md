@@ -150,6 +150,8 @@ flowchart LR
 
 **원격(AuraDB Free)**: [Neo4j Aura](https://console.neo4j.io)에서 Free 인스턴스를 만들면 접속 정보 파일을 받는다. 그 파일의 `NEO4J_URI`(`neo4j+s://…`), `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`를 `.env.local`에 옮긴다. 비밀번호는 이때 한 번만 보이니 파일을 잃지 않게 둔다. Free 인스턴스는 노드 20만 개·관계 40만 개까지 쓸 수 있고, 30일 동안 쓰지 않으면 자동으로 삭제된다. 저장소에 닿지 못하는 동안에는 브라우저에만 저장하고, 다시 닿은 뒤 열면 그동안 바뀐 값을 올린다.
 
+배포한 서버 함수는 저장소와 같은 지역(싱가포르)에서 실행한다. 요청 하나에 저장소를 여러 번 오가서, 둘이 멀면 그만큼 느려진다. 저장소를 다른 지역으로 옮기면 `vercel.json`의 `regions`도 함께 바꾼다.
+
 **로컬(Docker)**: `NEO4J_PASSWORD`를 채운 뒤 Neo4j를 띄운다. 비밀번호는 8자 이상이어야 한다. Aura 없이 현재 로컬에서만 확인할 때 쓴다.
 
 ```bash
