@@ -138,12 +138,13 @@ function linkSentence(ids: string[], nodes: Nodes, edges: Edges) {
   });
 }
 
-// MAX_NODES를 넘으면 "그 밖의 말"만 덜 나온 순으로 뺀다. 다른 종류는 빼지 않아 MAX_NODES를 넘을 수 있다
-function limitNodes(nodes: Nodes): GraphNode[] {
+// MAX_NODES를 넘으면 "그 밖의 말"만 덜 나온 순으로 뺀다. 다른 종류와 직접 고른 별은 빼지 않아 MAX_NODES를 넘을 수 있다
+function limitNodes(nodes: Nodes, chosen?: ReadonlyMap<string, MentionType>): GraphNode[] {
+  const removable = (n: GraphNode) => n.type === 'topic' && !chosen?.has(n.id);
   const all = [...nodes.values()];
-  const anchored = all.filter((n) => n.type !== 'topic');
+  const anchored = all.filter((n) => !removable(n));
   const topics = all
-    .filter((n) => n.type === 'topic')
+    .filter(removable)
     .sort((a, b) => b.count - a.count || a.order - b.order)
     .slice(0, Math.max(0, MAX_NODES - anchored.length));
   return [...anchored, ...topics];
@@ -170,7 +171,7 @@ export function buildGraph(
     relateSentence(entries, edges);
   });
 
-  const kept = limitNodes(nodes);
+  const kept = limitNodes(nodes, chosenTypes);
   const keptIds = new Set(kept.map((n) => n.id));
   const keptEdges = [...edges.values()]
     .filter((e) => keptIds.has(e.source) && keptIds.has(e.target))

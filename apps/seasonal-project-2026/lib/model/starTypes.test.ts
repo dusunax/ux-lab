@@ -20,6 +20,13 @@ test('사람·장소가 아니라고 고르면 함께한 사람·장소 관계�
   expect(relations(new Map([['경주', 'person']]))).toEqual([]);
 });
 
+test('별이 너무 많아도 직접 고른 별은 빼지 않는다', () => {
+  const words = [...Array.from({ length: 95 }, (_, i) => `낱말${i}`), '민지'];
+  const mentions = words.map((label): Mention[] => [{ label, type: 'topic' }]);
+  expect(typeOf(buildGraph(words, mentions), '민지')).toBeUndefined();
+  expect(typeOf(buildGraph(words, mentions, new Map([['민지', 'topic']])), '민지')).toBe('topic');
+});
+
 test('종류를 고르면 AI가 읽은 별에도 바로 반영한다', async () => {
   let last: Graph | null = null;
   const topic = (sentences: string[]) => sentences.map(() => [{ label: '민지', type: 'topic' }]);

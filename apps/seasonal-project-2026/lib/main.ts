@@ -240,9 +240,9 @@ export function startApp() {
     input.value = text;
     journalMarks.hide();
     if (!text) pick(null);
+    waitForQuiet(); // 종류를 비울 때 이전 글의 별이 새 글의 별로 남지 않게 먼저 멈춘다
     setStarTypes([]);
     refresh();
-    waitForQuiet();
     input.focus();
   }
   $('#sample').addEventListener('click', (event) => {
