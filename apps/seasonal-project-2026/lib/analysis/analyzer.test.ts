@@ -185,3 +185,18 @@ test('AI가 읽는 문장의 별만 태어날 준비를 하고, 읽은 문장에
   expect(seen).toEqual([[], ['숲'], []]);
   analyzer.update('');
 });
+
+test('저장된 결과가 있는 문장의 별은 불러오는 동안 태어날 준비를 하지 않는다', async () => {
+  const seen: string[][] = [];
+  const label = (s: string) => s.replace(/[.\s]/g, '').split('와').map((word) => ({ label: word, type: 'topic' }));
+  const analyzer = createAnalyzer({
+    fast: { id: 'fast', name: '규칙', analyze: (sentences) => sentences.map(label) },
+    deep: { id: 'llm', name: 'AI', saved: new Set(['바다와 하늘.']), analyze: async (sentences) => sentences.map(label) },
+    idleMs: 60_000,
+    onResult: (_, status) => { seen.push([...status.forming].sort()); },
+  });
+  analyzer.update('바다와 하늘. 바다와 숲.');
+  await analyzer.refine();
+  expect(seen).toEqual([[], ['숲'], []]);
+  analyzer.update('');
+});

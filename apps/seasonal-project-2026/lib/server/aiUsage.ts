@@ -100,13 +100,16 @@ export async function saveReadings(user: SessionUser, version: string, fresh: Re
 }
 
 // 이 세션이 쓸 수 있는 사용자가 없으면 null
-export async function loadAiSettings({ id, since }: SessionUser): Promise<{ on: boolean; usage: AiUsage } | null> {
+export async function loadAiSettings({ id, since }: SessionUser, version: string): Promise<{ on: boolean; usage: AiUsage; saved: string[] } | null> {
   const result = await read((tx) => tx.run(
-    `${OWN_USER} RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used`,
-    { userId: id, since, today: koreaDate() },
+    `${OWN_USER} OPTIONAL MATCH (j:Journal {id: $journalId})
+     RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used, j.aiReadings AS json`,
+    { userId: id, since, today: koreaDate(), journalId: journalIdOf(id) },
   ));
   const row = result.records[0];
-  return row ? { on: row.get('isOn'), usage: { used: row.get('used'), limit: DAILY_SENTENCES } } : null;
+  if (!row) return null;
+  const saved = [...parseReadings(row.get('json'), version).keys()];
+  return { on: row.get('isOn'), usage: { used: row.get('used'), limit: DAILY_SENTENCES }, saved };
 }
 
 export interface AiCall {

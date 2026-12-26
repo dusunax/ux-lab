@@ -59,6 +59,7 @@ export interface Engine {
   name: string;
   analyze(sentences: string[]): unknown;
   paused?(): boolean; // 하루 한도를 다 써서 쉬는 중
+  saved?: ReadonlySet<string>; // 전에 읽은 결과가 저장돼 있어 새로 읽지 않는 문장
 }
 
 export interface AnalyzeStatus {
@@ -75,6 +76,7 @@ export interface AiStatus {
   enabled?: boolean;
   on?: boolean;
   usage?: AiUsage;
+  saved?: string[]; // 읽은 결과가 저장돼 있는 문장
 }
 
 // 오늘 AI에 보낸 문장 수와 하루 한도

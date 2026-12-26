@@ -48,9 +48,10 @@ export function createAnalyzer({
   function formingIn({ nodes, sentences }: Graph): Set<string> {
     const batch = deep && reading;
     if (!batch) return new Set();
+    const known = (s: string) => deepCache.has(s) || Boolean(deep?.saved?.has(s));
     return new Set(nodes.filter((n) => {
       const own = [...n.sentences].map((i) => sentences[i]);
-      return own.some((s) => batch.has(s)) && !own.some((s) => deepCache.has(s));
+      return own.some((s) => batch.has(s)) && !own.some(known);
     }).map((n) => n.id));
   }
 

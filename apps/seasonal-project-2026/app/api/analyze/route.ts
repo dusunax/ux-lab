@@ -23,7 +23,7 @@ export async function GET() {
   const user = aiEnabled() ? await sessionUser() : null;
   if (!user) return NextResponse.json({ enabled: false });
   try {
-    const settings = await loadAiSettings(user);
+    const settings = await loadAiSettings(user, readingsVersion());
     return NextResponse.json(settings ? { enabled: true, ...settings } : { enabled: false });
   } catch (error) {
     console.error('Neo4j에서 AI 설정을 읽지 못했다.', error);

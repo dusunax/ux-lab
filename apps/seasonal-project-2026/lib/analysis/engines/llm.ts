@@ -4,11 +4,12 @@ import type { AiStatus, Engine } from '../types';
 const ENDPOINT = '/api/analyze';
 const TIMEOUT_MS = 25000;
 
-export function createLlmEngine(onOff: () => void): Engine {
+export function createLlmEngine(onOff: () => void, saved: string[] = []): Engine {
   let pausedUntil = 0;
   return {
     id: 'llm',
     name: 'AI',
+    saved: new Set(saved),
     paused: () => Date.now() < pausedUntil,
     async analyze(sentences: string[]): Promise<unknown> {
       if (sentences.length === 0) return [];
