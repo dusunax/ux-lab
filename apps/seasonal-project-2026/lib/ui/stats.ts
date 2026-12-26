@@ -20,6 +20,10 @@ const stat = (label: string, value: number) =>
 export function createStats({ onPick, hasDeep }: StatsOptions) {
   const stats = $('#stats');
   const empty = $('#empty');
+  // 줄이 늘면 모바일의 버튼 줄이 통계 위로 비켜 선다
+  new ResizeObserver(() => {
+    stats.parentElement?.style.setProperty('--stats-h', `${stats.offsetHeight}px`);
+  }).observe(stats);
 
   return function renderStats(data: Graph, status?: AnalyzeStatus) {
     stats.replaceChildren();
