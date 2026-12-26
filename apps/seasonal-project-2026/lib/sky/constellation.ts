@@ -64,6 +64,8 @@ export interface Constellation {
   update(data: Graph, forming: ReadonlySet<string>): void;
   settle(): void;
   select(id: string | null): void;
+  // 고르지 않고 이 별들만 밝힌다. 비우면 고른 별로 돌아간다
+  light(ids: readonly string[]): void;
   setConstellations(records: readonly ConstellationRecord[]): void;
   membersOf(anchor: string): string[] | null;
 }
@@ -138,12 +140,22 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
   }
 
   function highlight(id: string | null) {
-    const lit = id ? neighborsOf(id) : null;
+    paintLit(id ? neighborsOf(id) : null, (s, t) => s === id || t === id);
+  }
+
+  function light(ids: readonly string[]) {
+    if (!ids.length) return highlight(selected);
+    const lit = new Set(ids);
+    paintLit(lit, (s, t) => lit.has(s) && lit.has(t));
+    labelEls.forEach((label) => label.classList.remove('lit')); // 한꺼번에 뜨면 별 이름을 가린다
+  }
+
+  function paintLit(lit: ReadonlySet<string> | null, isLitEdge: (source: string, target: string) => boolean) {
     svg.classList.toggle('has-focus', Boolean(lit));
     nodes.forEach((n) => n.el.classList.toggle('lit', Boolean(lit?.has(n.id))));
     edgeEls.forEach((line, key) => {
       const [s, t] = key.split('|');
-      const on = Boolean(id) && (s === id || t === id);
+      const on = isLitEdge(s, t);
       line.classList.toggle('lit', on);
       labelEls.get(key)?.classList.toggle('lit', on);
     });
@@ -520,5 +532,5 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     return nodes.has(anchor) ? [...neighborsOf(anchor)] : null;
   }
 
-  return { update, settle, select, setConstellations, membersOf };
+  return { update, settle, select, light, setConstellations, membersOf };
 }

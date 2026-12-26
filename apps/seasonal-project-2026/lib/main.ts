@@ -11,6 +11,7 @@ import { createConstellation } from './sky/constellation';
 import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
 import { initJournalMarks } from './ui/journalMarks';
+import { initSentenceHover } from './ui/sentenceHover';
 import { initCleanupNotice } from './ui/cleanupNotice';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { restoreText } from './model/restoreText';
@@ -150,12 +151,22 @@ export function startApp() {
       }
       latest = graph;
       constellation.update(graph, status.forming);
+      if (hovered) lightHovered();
       cnames.graphChanged();
       renderStats(graph, status);
       clist.refresh();
       lastStatus = status;
       cleanUpConstellations();
     },
+  });
+  let hovered: string | null = null;
+  function lightHovered() {
+    const { nodes, sentences } = latest;
+    constellation.light(nodes.filter((n) => [...n.sentences].some((i) => sentences[i] === hovered)).map((n) => n.id));
+  }
+  initSentenceHover(input, (sentence) => {
+    hovered = sentence;
+    lightHovered();
   });
   const renderStats = createStats({ onPick: pick, hasDeep: () => analyzer.hasDeep });
 

@@ -23,11 +23,21 @@ export const TIME_WORDS: Record<string, number> = {
   연초: 1, 상반기: 3.5, 봄: 4, 여름: 7, 하반기: 9.5, 가을: 10, 연말: 12, 겨울: 12.5,
 };
 
+// 문장마다 원문에서의 [시작, 끝)
+export function sentenceRanges(text: string): [from: number, to: number][] {
+  const ranges: [number, number][] = [];
+  let at = 0;
+  text.split(/((?<=[.!?。…])\s+|\n+)/).forEach((part, i) => {
+    const sentence = part.trim();
+    const from = at + part.length - part.trimStart().length;
+    if (i % 2 === 0 && sentence) ranges.push([from, from + sentence.length]);
+    at += part.length;
+  });
+  return ranges;
+}
+
 export function splitSentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?。…])\s+|\n+/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
+  return sentenceRanges(text).map(([from, to]) => text.slice(from, to));
 }
 
 // 시간 별의 고리 위치. 3월 → 3, 여름 → 7. 날짜(25일)처럼 고정하지 않는 시간은 undefined.
