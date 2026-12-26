@@ -31,7 +31,7 @@ export function createAnalyzer({
   let deep = initialDeep;
   let text = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let reading = false; // 깊은 엔진의 답을 기다리는 중
+  let reading: Set<string> | null = null; // 깊은 엔진의 답을 기다리는 문장
   let finished: string | null = null; // 끝까지 읽어 본 글. 실패했거나 빠진 문장이 있어도 다음에 고칠 때까지 다시 보내지 않는다
 
   function compose(sentences: string[]) {
@@ -44,11 +44,22 @@ export function createAnalyzer({
   // 깊은 엔진에 보낼 문장
   const unread = () => [...new Set(splitSentences(text))].filter((s) => !deepCache.has(s) && canSend(s));
 
+  // 이미 읽은 문장에도 나온 별은 결과가 있으므로, 켜진 별이 다시 흐려지지 않게 뺀다
+  function formingIn({ nodes, sentences }: Graph): Set<string> {
+    const batch = deep && reading;
+    if (!batch) return new Set();
+    const known = (s: string) => deepCache.has(s) || Boolean(deep?.saved?.has(s));
+    return new Set(nodes.filter((n) => {
+      const own = [...n.sentences].map((i) => sentences[i]);
+      return own.some((s) => batch.has(s)) && !own.some(known);
+    }).map((n) => n.id));
+  }
+
   function emit() {
     const { graph, refined, total } = compose(splitSentences(text));
     const done = !reading && (!deep || Boolean(deep.paused?.()) || finished === text || unread().length === 0);
     const engine = refined > 0 && deep ? deep.id : fast.id;
-    onResult(graph, { engine, refined, total, pending: reading, done });
+    onResult(graph, { engine, refined, total, pending: Boolean(reading), forming: formingIn(graph), done });
   }
 
   function remember(sentence: string, mentions: Mention[]) {
@@ -64,12 +75,12 @@ export function createAnalyzer({
     // 보낸 문장은 이미 하루 한도에 더해졌다. 답을 버리거나 겹쳐 보내면 한도를 두 번 쓴다
     if (!engine || reading || engine.paused?.() || rest.length === 0) return;
     const sentText = text;
-    reading = true;
     try {
       // 도중에 한도에 닿아도 이 글은 끝까지 묻는다. 뒤 묶음에 저장된 결과가 있으면 서버가 돌려준다
       while (rest.length && text === sentText) {
-        emit();
         const batch = takeBatch(rest);
+        reading = new Set(batch);
+        emit();
         rest = rest.slice(batch.length);
         const raw = await engine.analyze(batch);
         if (deep !== engine) break; // 기다리는 동안 껐다
@@ -82,7 +93,7 @@ export function createAnalyzer({
     } catch (error) {
       onError(`${engine.name} 분석 실패, 규칙 결과를 유지한다:`, error);
     }
-    reading = false;
+    reading = null;
     const changed = text !== sentText || deep !== engine; // 기다리는 동안 글을 고쳤거나 껐다 켰다
     if (!changed) finished = text;
     emit();

@@ -605,6 +605,12 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .t-person { --c: var(--person); }
 .t-place { --c: var(--place); }
 .t-topic { --c: var(--topic); }
+[id^='nebula-'] stop { stop-color: var(--c); }
+.node.forming.t-time .halo { fill: url(#nebula-time); }
+.node.forming.t-emotion .halo { fill: url(#nebula-emotion); }
+.node.forming.t-person .halo { fill: url(#nebula-person); }
+.node.forming.t-place .halo { fill: url(#nebula-place); }
+.node.forming.t-topic .halo { fill: url(#nebula-topic); }
 .node.t-time .label { fill: var(--time); }
 .node.month .label { display: none; }
 
@@ -626,6 +632,17 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 #sky.hide-labels .node.lit .label,
 #sky.hide-labels .node.selected .label,
 #sky.hide-labels .node:focus-visible .label { opacity: 1; }
+/* AI가 읽는 중인 별. 결과가 와서 forming이 빠지면 .pop의 ignite가 다시 시작해 별이 켜진다 */
+#sky .node.forming .pop,
+#sky .node.forming .body { animation: none; }
+#sky .node.forming .halo {
+  opacity: 0.7;
+  transform: scale(2.4);
+  animation: gather 2.4s ease-in-out var(--twinkle-delay, 0s) infinite alternate;
+}
+#sky .node.forming .core { opacity: 0.35; transform: scale(0.4); }
+#sky .node.forming .spikes { opacity: 0; animation: none; }
+#sky:not(.hide-labels) .node.forming:not(.lit):not(.selected) .label { opacity: 0.25; }
 #sky.has-focus .node:not(.lit) { opacity: 0.15; }
 #sky.has-focus .node.lit .label { opacity: 1; }
 /* 선은 opacity 대신 stroke-opacity로 흐리게 한다. opacity는 선마다 따로 합성해 별을 끌 때 느려진다 */
@@ -865,6 +882,11 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   35% { transform: scale(1.35); opacity: 1; }
   100% { transform: scale(1); filter: brightness(1); }
 }
+/* 흩어진 성운이 가운데로 모였다가 풀리기를 되풀이한다 */
+@keyframes gather {
+  from { transform: scale(3.8); opacity: 0.4; }
+  to { transform: scale(1.7); opacity: 1; }
+}
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 /* 선을 흐리게 하는 규칙처럼 opacity를 쓰지 않는다 */
 @keyframes edge-fade { from { stroke-opacity: 0; } }
@@ -999,10 +1021,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .node .body { scale: 0.7; }
   .node .label { font-size: 11px; translate: -4px 0; }
   /* 휴대폰에서는 별이 한꺼번에 뜰 때 끊기지 않게 나타나는 효과를 뺀다 */
-  .edge, .edge[class*='rel-'], .node .pop { animation: none; }
+  .edge, .edge[class*='rel-'], .node .pop, #sky .node.forming .halo { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .edge { animation: none !important; } /* 관계 선과 고른 선의 규칙이 더 구체적이라 !important가 필요하다 */
-  .node .pop, .node .spikes, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
+  .node .pop, .node .spikes, #sky .node.forming .halo, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
 }
