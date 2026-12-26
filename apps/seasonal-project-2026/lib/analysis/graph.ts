@@ -16,7 +16,7 @@ export const RELATION_PRIORITY: RelationType[] = ['cause', 'with', 'at', 'when']
 
 const MAX_NODES = 90;
 const LINK_WINDOW = 2;
-const MAX_LABEL_LENGTH = 20;
+export const MAX_LABEL_LENGTH = 20;
 
 // 시간 단어는 바깥 고리(1~12월) 위 고정 위치를 갖는다. 값은 월 단위 위치.
 export const TIME_WORDS: Record<string, number> = {
