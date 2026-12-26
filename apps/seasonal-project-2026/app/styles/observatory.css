@@ -1001,7 +1001,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .account { right: 1rem; }
   .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: calc(100% - 1.5rem); }
   .stat-brightest { max-width: calc(100% - 1rem); }
-  .stat-brightest strong { overflow: hidden; text-overflow: ellipsis; }
+  .stat-brightest strong { margin: -12px; padding: 12px; overflow: hidden; text-overflow: ellipsis; } /* 여백이 없으면 글자의 빛 번짐이 잘린다 */
   .sky-tools { left: auto; right: 1rem; bottom: var(--tools-bottom); transition: bottom 0.25s ease; }
   /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */
   .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
