@@ -125,12 +125,13 @@ function matchLatin(raw: string): Term | null {
 }
 
 // 큰따옴표로 감싼 여러 어절을 한 토큰으로 묶는다. 대사는 별 이름이 아니므로 따옴표만 벗겨 풀어서 읽는다.
-const QUOTED_RE = /["“]([^"“”]+)["”](\S*)/g;
+const QUOTED_RE = /["“]([^"“”]+)["”]([^\s"“”]*)/g;
+const SAID_RE = /^이?(라고|라며|라면서)[가-힣]*/;
 const SPACE = '\u0000';
 
 function isSpeech(quoted: string, after: string): boolean {
   const last = quoted.split(/\s+/).at(-1) ?? '';
-  return /[.!?…~]$/.test(last) || /^(라고|라며|라면서|하고)/.test(after)
+  return /[.!?…~]$/.test(last) || SAID_RE.test(after) || after.startsWith('하고')
     || analyzeWord(last).pos !== 'noun' || matchEmotion(last) !== null;
 }
 
@@ -138,7 +139,7 @@ function tokenize(sentence: string): string[] {
   return sentence.replace(QUOTED_RE, (_, inner: string, after: string) => {
     const quoted = inner.trim();
     const isTitle = /\s/.test(quoted) && quoted.length <= MAX_LABEL_LENGTH && !isSpeech(quoted, after);
-    return isTitle ? ` "${quoted.replace(/\s/g, SPACE)}"${after}` : quoted + after;
+    return ` ${isTitle ? `"${quoted.replace(/\s/g, SPACE)}"` : quoted}${after.replace(SAID_RE, '')}`;
   }).split(/\s+/);
 }
 
