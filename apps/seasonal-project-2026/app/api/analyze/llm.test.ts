@@ -24,3 +24,10 @@ it('mentions에 감정이 빠졌으면 feeling을 맨 뒤에 채운다', async (
     null,
   ]);
 });
+
+it('참고할 앞 문장은 읽을 문장과 나눠 AI에 보낸다', async () => {
+  respond([]);
+  await analyzeWithLlm(['읽을 문장.'], ['앞 문장.']);
+  const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+  expect(JSON.parse(body.messages[1].content)).toEqual({ context: ['앞 문장.'], sentences: [{ i: 0, text: '읽을 문장.' }] });
+});

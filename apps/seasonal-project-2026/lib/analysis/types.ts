@@ -57,7 +57,7 @@ export interface Graph {
 export interface Engine {
   id: string;
   name: string;
-  analyze(sentences: string[]): unknown;
+  analyze(sentences: string[], context?: string[]): unknown; // context는 바로 앞 문장. 참고만 하고 결과에는 넣지 않는다
   paused?(): boolean; // 하루 한도를 다 써서 쉬는 중
   saved?: ReadonlySet<string>; // 전에 읽은 결과가 저장돼 있어 새로 읽지 않는 문장
 }
