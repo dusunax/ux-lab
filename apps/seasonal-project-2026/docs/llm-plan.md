@@ -150,9 +150,9 @@ erDiagram
     int limitUsers "하루 한도에 닿은 사용자 수"
     int requests "AI 요청 수"
     int failures "실패한 요청 수"
-    int sentences "보낸 문장 수"
-    int chars "보낸 글자 수"
-    int tokens "AI가 쓴 토큰 수"
+    int sentences "읽은 문장 수(참고 문장 제외)"
+    int chars "읽은 글자 수(참고 문장 제외)"
+    int tokens "AI가 쓴 토큰 수(참고 문장 포함)"
     int durationMs "걸린 시간 합계"
   }
 ```
