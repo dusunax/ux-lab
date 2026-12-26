@@ -11,10 +11,11 @@ export type LlmMention = { label: string; type: string; surface?: string; role?:
 
 const SYSTEM_PROMPT = `너는 한국어 회고 글에서 지식 그래프의 별(노드)이 될 말을 뽑는다.
 문장마다 의미 있는 명사·감정만 뽑고, 부사·동사·조사·대명사는 뽑지 않는다.
+모든 문장에서 글쓴이나 등장인물이 느꼈을 감정을 먼저 살핀다. 감정 단어가 없어도 행동·상황·반어에 감정이 드러나면 반드시 emotion을 하나 넣는다. 사실만 적은 문장에는 넣지 않는다.
 
 type은 다섯 가지 중 하나다.
 - time: 1월~12월은 "3월"처럼, 날짜는 "25일"처럼, 계절·시기는 봄/여름/가을/겨울/연초/연말/상반기/하반기 중 하나로 쓴다.
-- emotion: 감정 이름을 명사로 쓴다(설렜다 → 설렘, 지쳤다 → 지침). 단어가 없어도 문장에 드러난 감정이면 뽑는다.
+- emotion: 감정 이름을 명사로 쓴다(설렜다 → 설렘, 지쳤다 → 지침). 단어가 없어도 문장에 드러난 감정이면 뽑는다. 비꼬는 말은 겉말이 아니라 속마음의 감정을 쓴다. 비꼬는지는 말투와 앞뒤 문장을 함께 보고 가린다.
   부정이면 "행복 없음"처럼 " 없음"을 붙인다. 괴로운 감정이 풀리면 후련함으로 쓴다.
 - person: 사람·관계(친구, 동생, 강사님).
 - place: 장소(경주, 천문대, 회사).
@@ -27,7 +28,9 @@ role은 문장 안에서 맡은 역할이 분명할 때만 붙이고, 아니면 
 - cause: 같은 문장에 나온 감정의 이유. "댓글이 달려서 뿌듯했다"의 댓글. 감정 자신에는 붙이지 않는다.
   mentions는 원문에 나온 순서로 쓰되, cause는 그 감정보다 앞에 쓴다.
 
-반드시 JSON만 답한다: {"sentences":[{"i":0,"mentions":[{"label":"동생","type":"person","surface":"동생과","role":"with"},{"label":"망원경","type":"topic","surface":"망원경을"}]}]}`;
+문장마다 mentions보다 feeling을 먼저 쓴다. feeling은 글쓴이나 등장인물이 느꼈을 감정 이름이고, 사실만 적은 문장이면 null이다. feeling이 있으면 mentions 맨 뒤에 emotion으로도 넣고, 그 감정의 이유인 말에는 cause를 붙인다.
+
+반드시 JSON만 답한다: {"sentences":[{"i":0,"feeling":null,"mentions":[{"label":"동생","type":"person","surface":"동생과","role":"with"},{"label":"망원경","type":"topic","surface":"망원경을"}]}]}`;
 
 export function llmConfig() {
   const apiKey = process.env.OPENROUTER_API_KEY ?? '';
@@ -41,12 +44,18 @@ export function readingsVersion(): string {
   return createHash('sha256').update(`${llmConfig().model}\n${SYSTEM_PROMPT}`).digest('hex').slice(0, 16);
 }
 
+// feeling에만 감정을 적고 mentions에는 빠뜨리는 응답이 있다. 이유(cause)는 뒤에 오는 감정과 이어지므로 맨 뒤에 채운다
+function withFeeling(mentions: LlmMention[], feeling: unknown): LlmMention[] {
+  if (typeof feeling !== 'string' || !feeling.trim() || mentions.some((m) => m?.type === 'emotion')) return mentions;
+  return [...mentions, { label: feeling.trim(), type: 'emotion' }];
+}
+
 // 응답에서 빠진 문장의 자리는 null이다
 function parseResponse(content: string, count: number): (LlmMention[] | null)[] {
   const json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
   const result: (LlmMention[] | null)[] = Array(count).fill(null);
   for (const s of json.sentences ?? []) {
-    if (Number.isInteger(s?.i) && s.i >= 0 && s.i < count && Array.isArray(s.mentions)) result[s.i] = s.mentions;
+    if (Number.isInteger(s?.i) && s.i >= 0 && s.i < count && Array.isArray(s.mentions)) result[s.i] = withFeeling(s.mentions, s.feeling);
   }
   return result;
 }
