@@ -927,7 +927,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   /* 기본은 밤하늘 전체 화면. 일지는 아래 서랍으로 접혀 손잡이만 보인다 */
   body { overflow: hidden; }
   .layout { display: block; height: 100dvh; }
-  .sky-wrap { height: 100dvh; }
+  .sky-wrap { height: 100dvh; --tools-bottom: calc(64px + 1rem + max(28px, var(--stats-h, 0px))); }
   .resize-handle { display: none; }
 
   .paper {
@@ -999,8 +999,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .legend { left: 1rem; right: 1rem; justify-content: flex-start; top: 1rem; }
   .account-btn { right: 1rem; }
   .account { right: 1rem; }
-  .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: none; }
-  .sky-tools { left: auto; right: 1rem; bottom: calc(64px + 2.75rem); transition: bottom 0.25s ease; }
+  .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: calc(100% - 1.5rem); }
+  .stat-brightest { max-width: calc(100% - 1rem); }
+  .stat-brightest strong { overflow: hidden; text-overflow: ellipsis; }
+  .sky-tools { left: auto; right: 1rem; bottom: var(--tools-bottom); transition: bottom 0.25s ease; }
   /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. 패널은 버튼 한 줄만큼 덜 높아진다 */
   .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
   .sky-btn.panel-btn { display: grid; }
@@ -1018,8 +1020,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   }
   .panel-pop::backdrop { background: rgba(3, 4, 8, 0.4); }
   .panel-pop .control-box { width: fit-content; margin-inline: auto; }
-  .clist { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); max-height: calc(100% - 64px - 11rem); }
-  .cleanup-notice { left: auto; right: 1rem; bottom: calc(64px + 2.75rem + 44px); }
+  .clist { left: auto; right: 1rem; bottom: calc(var(--tools-bottom) + 44px); max-height: calc(100% - var(--tools-bottom) - 8.25rem); }
+  .cleanup-notice { left: auto; right: 1rem; bottom: calc(var(--tools-bottom) + 44px); }
   .sky-wrap:has(.detail:not([hidden])) #cleanup-notice { display: none; }
   /* 알림이 들어오면 낮은 화면에서는 내용이 넘친다. 서랍 안을 스크롤하고, 알림은 아래쪽에 붙여 버튼이 늘 보이게 한다 */
   .paper-body { overflow-y: auto; margin: -0.6rem -1.25rem 0; padding: 0.6rem 1.25rem 0; } /* 여백은 램프 빛과 포커스 테두리가 잘리지 않을 만큼 */
