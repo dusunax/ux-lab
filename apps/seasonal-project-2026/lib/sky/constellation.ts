@@ -270,6 +270,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     data.nodes.forEach((d) => {
       const prev = nodes.get(d.id);
       if (prev) {
+        prev.el.classList.replace(`t-${prev.type}`, `t-${d.type}`);
         Object.assign(prev, d);
         paintNode(prev);
         return;

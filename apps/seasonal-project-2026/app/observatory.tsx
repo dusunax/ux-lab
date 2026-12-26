@@ -271,7 +271,16 @@ export default function Observatory() {
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
                 </button>
               </header>
-              <p id="detail-meta" className="meta"></p>
+              <div className="meta">
+                <span id="detail-meta"></span>
+                <select id="detail-type" aria-label="별 종류">
+                  <option value="time">시간</option>
+                  <option value="emotion">감정</option>
+                  <option value="person">사람</option>
+                  <option value="place">장소</option>
+                  <option value="topic">그 밖의 말</option>
+                </select>
+              </div>
               <div className="cname">
                 <p id="cname-show" className="cname-show">
                   <span id="cname-text" className="cname-text"></span>

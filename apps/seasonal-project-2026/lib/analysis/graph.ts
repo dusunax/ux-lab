@@ -55,6 +55,13 @@ export function normalizeMentions(raw: unknown, sentences: string[]): Mention[][
   });
 }
 
+// 고른 종류와 맞지 않는 역할은 뺀다. 장소가 아닌 말에 장소 관계가 남지 않게 한다
+function withChosenType(mention: Mention, chosen?: ReadonlyMap<string, MentionType>): Mention {
+  const type = chosen?.get(mention.label.toLowerCase());
+  if (!type || type === mention.type) return mention;
+  return { ...mention, type, role: mention.role === 'cause' && type !== 'emotion' ? 'cause' : undefined };
+}
+
 type Nodes = Map<string, GraphNode>;
 type Edges = Map<string, GraphEdge>;
 interface Entry { id: string; type: MentionType; role?: Role }
@@ -142,7 +149,9 @@ function limitNodes(nodes: Nodes): GraphNode[] {
   return [...anchored, ...topics];
 }
 
-export function buildGraph(sentences: string[], mentionsBySentence: Mention[][]): Graph {
+export function buildGraph(
+  sentences: string[], mentionsBySentence: Mention[][], chosenTypes?: ReadonlyMap<string, MentionType>,
+): Graph {
   const nodes: Nodes = new Map();
   const edges: Edges = new Map();
   let order = 0;
@@ -150,7 +159,8 @@ export function buildGraph(sentences: string[], mentionsBySentence: Mention[][])
   mentionsBySentence.forEach((mentions, si) => {
     const ids: string[] = [];
     const entries: Entry[] = [];
-    mentions.forEach((mention) => {
+    mentions.forEach((read) => {
+      const mention = withChosenType(read, chosenTypes);
       const id = upsertNode(nodes, mention, si, order);
       order += 1;
       if (ids[ids.length - 1] !== id) ids.push(id);

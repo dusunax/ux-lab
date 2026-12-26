@@ -4,7 +4,7 @@ import { decideSync, type Snapshot } from './syncDecision';
 
 const star = (name: string, anchor: string, members: string[], id = name): ConstellationRecord =>
   ({ id, kind: 'constellation', name, anchor, members, createdAt: '2026-01-01' });
-const snap = (text: string, ...constellations: ConstellationRecord[]): Snapshot => ({ text, constellations });
+const snap = (text: string, ...constellations: ConstellationRecord[]): Snapshot => ({ text, starTypes: [], constellations });
 const EMPTY = snap('');
 
 describe('decideSync', () => {
@@ -13,6 +13,11 @@ describe('decideSync', () => {
   });
   test('양쪽 다 비어 있으면 아무것도 하지 않는다', () => {
     expect(decideSync({ remote: null, local: EMPTY, owner: 'unknown', unsynced: false, changed: false })).toBe('none');
+  });
+  test('직접 고른 별 종류만 달라도 다른 값으로 본다', () => {
+    const local: Snapshot = { ...snap('민지'), starTypes: [['민지', 'person']] };
+    expect(decideSync({ remote: snap('민지'), local, owner: 'same', unsynced: true, changed: false })).toBe('push');
+    expect(decideSync({ remote: local, local, owner: 'same', unsynced: true, changed: true })).toBe('none');
   });
   test('구성원 순서만 다르면 같은 값으로 본다', () => {
     const remote = snap('여행', star('여행자리', '여행', ['동생', '여행'], 'r'));

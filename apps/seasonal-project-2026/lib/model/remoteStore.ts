@@ -2,6 +2,7 @@
 // 처음 열 때 무엇을 남길지는 syncDecision.ts가 정하고, 그다음부터는 바뀔 때마다 잠깐 기다렸다가 원격 저장소에도 쓴다.
 import type { ConstellationRecord } from './constellations';
 import { readStored, store, STORAGE_KEYS } from '../storage';
+import { parseStarTypes, type StarTypes } from './starTypes';
 import { newId } from './user';
 
 const SAVE_DELAY_MS = 2000;
@@ -13,7 +14,7 @@ export type Versions = Record<'journal' | 'constellations', string>;
 export interface RemoteState {
   account: string | null; // 로그인하지 않았으면 null
   username: string;
-  journal: { text: string; updatedAt: string } | null;
+  journal: { text: string; starTypes: StarTypes; updatedAt: string } | null;
   constellations: ConstellationRecord[];
   versions: Versions;
 }
@@ -28,7 +29,7 @@ export async function fetchRemote(): Promise<RemoteState | null> {
     return {
       account: data.account ?? null,
       username: data.username ?? '',
-      journal: data.journal ?? null,
+      journal: data.journal ? { ...data.journal, starTypes: parseStarTypes(data.journal.starTypes) ?? [] } : null,
       constellations: Array.isArray(data.constellations) ? data.constellations : [],
       versions: data.versions ?? { journal: '', constellations: '' },
     };
@@ -195,6 +196,7 @@ export function createRemoteSync({ account, versions, onSignedOut, onChanged }: 
   const storeKnown = () => store(STORAGE_KEYS.known, JSON.stringify(known));
   storeKnown();
   let text = '';
+  let starTypes: StarTypes = [];
   let records: readonly ConstellationRecord[] = [];
   let stopped = false;
   const requests = new Set<Promise<Response>>();
@@ -235,7 +237,7 @@ export function createRemoteSync({ account, versions, onSignedOut, onChanged }: 
   const settle = () => {
     if (journal.saved && constellations.saved) clearUnsynced();
   };
-  const journal = debounced(() => put('journal', { text }), '일지', settle);
+  const journal = debounced(() => put('journal', { text, starTypes }), '일지', settle);
   const constellations = debounced(() => put('constellations', { constellations: records }), '별자리', settle);
   window.addEventListener('pagehide', () => {
     if (stopped) return;
@@ -243,10 +245,11 @@ export function createRemoteSync({ account, versions, onSignedOut, onChanged }: 
     constellations.sendNow();
   });
   return {
-    saveJournal(next: string) {
+    saveJournal(next: string, nextTypes: StarTypes) {
       if (stopped) return;
       storeKnown(); // 다른 탭이 저장했어도, 이 글이 바탕으로 삼은 버전을 남긴다
       text = next;
+      starTypes = nextTypes;
       journal.schedule();
     },
     saveConstellations(next: readonly ConstellationRecord[]) {

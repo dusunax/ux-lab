@@ -4,7 +4,7 @@
 // - 깊은 엔진이 실패하면 빠른 엔진 결과를 그대로 둔다(그래프가 비지 않는다).
 import { canSend, takeBatch } from './batch';
 import { buildGraph, normalizeMentions, splitSentences } from './graph';
-import type { AnalyzeStatus, Engine, Graph, Mention } from './types';
+import type { AnalyzeStatus, Engine, Graph, Mention, MentionType } from './types';
 
 const DEFAULT_IDLE_MS = 2500;
 const CACHE_LIMIT = 5000; // 1만 자 글에 들어갈 수 있는 문장 수. 이보다 작으면 읽은 문장을 잊고 다시 보낸다
@@ -21,6 +21,7 @@ export interface Analyzer {
   update(text: string): void;
   refine(): Promise<void>;
   setDeep(engine: Engine | null): void;
+  setTypes(types: Iterable<readonly [id: string, type: MentionType]>): void;
   readonly hasDeep: boolean;
 }
 
@@ -29,6 +30,7 @@ export function createAnalyzer({
 }: AnalyzerOptions): Analyzer {
   const deepCache = new Map<string, Mention[]>();
   let deep = initialDeep;
+  let chosenTypes: ReadonlyMap<string, MentionType> = new Map();
   let text = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   let reading: Set<string> | null = null; // 깊은 엔진의 답을 기다리는 문장
@@ -38,7 +40,7 @@ export function createAnalyzer({
     const fastMentions = normalizeMentions(fast.analyze(sentences), sentences);
     const mentions = sentences.map((s, i) => deepCache.get(s) ?? fastMentions[i]);
     const refined = sentences.filter((s) => deepCache.has(s)).length;
-    return { graph: buildGraph(sentences, mentions), refined, total: sentences.length };
+    return { graph: buildGraph(sentences, mentions, chosenTypes), refined, total: sentences.length };
   }
 
   // 깊은 엔진에 보낼 문장
@@ -118,6 +120,11 @@ export function createAnalyzer({
       if (!next) deepCache.clear();
       if (text) emit(); // 아직 읽지 않았다는 상태를 알린다
       schedule();
+    },
+    // 사용자가 직접 고른 별 종류
+    setTypes(types) {
+      chosenTypes = new Map(types);
+      if (text) emit();
     },
     get hasDeep() {
       return Boolean(deep);

@@ -825,7 +825,19 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .detail-id::before { content: '·'; margin-right: 0.5em; color: rgba(201, 168, 106, 0.5); }
 .detail h2 { margin: 0; font: 400 1.5rem var(--font-title); color: var(--c); text-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
 .detail h3 { margin: 1rem 0 0.5rem; font: 400 0.7rem var(--font-mono); letter-spacing: 0.16em; color: rgba(201, 168, 106, 0.7); }
-.detail .meta { margin: 0.25rem 0 0.8rem; font: 0.74rem var(--font-mono); color: rgba(241, 236, 226, 0.5); }
+.detail .meta { display: flex; align-items: center; gap: 0.7rem; margin: 0.25rem 0 0.8rem; font: 0.74rem var(--font-mono); color: rgba(241, 236, 226, 0.5); }
+#detail-type {
+  padding: 0.2rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-radius: 6px;
+  background: var(--night);
+  color: var(--c);
+  font: 0.74rem var(--font-ui);
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  #detail-type { font-size: 16px; /* 16px보다 작으면 iOS가 화면을 확대한다 */ }
+}
 .cname { margin: -0.3rem 0 0.9rem; }
 .cname-show { display: flex; align-items: center; gap: 0.6rem; margin: 0; }
 .cname-show[hidden], .cname-form[hidden] { display: none; }

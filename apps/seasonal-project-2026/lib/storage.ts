@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   target: 'year-constellation-2026:year',
   paperWidth: 'year-constellation-2026:paper-width',
   constellations: 'year-constellation-2026:constellations',
+  starTypes: 'year-constellation-2026:star-types', // 직접 고른 별 종류
   user: 'year-constellation-2026:user',
   unsynced: 'year-constellation-2026:unsynced',
   known: 'year-constellation-2026:known', // 이 브라우저의 글이 바탕으로 삼은 계정의 버전
