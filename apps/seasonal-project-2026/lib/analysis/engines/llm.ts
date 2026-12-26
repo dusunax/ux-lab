@@ -11,13 +11,13 @@ export function createLlmEngine(onOff: () => void, saved: string[] = []): Engine
     name: 'AI',
     saved: new Set(saved),
     paused: () => Date.now() < pausedUntil,
-    async analyze(sentences: string[]): Promise<unknown> {
+    async analyze(sentences: string[], context: string[] = []): Promise<unknown> {
       if (sentences.length === 0) return [];
       const response = await fetch(ENDPOINT, {
         method: 'POST',
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sentences }),
+        body: JSON.stringify({ sentences, context }),
       });
       if (response.status === 403) onOff();
       if (!response.ok) throw new Error(`분석 요청 실패: ${response.status}`);

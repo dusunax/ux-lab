@@ -1,6 +1,6 @@
 // 분석 프록시: 브라우저는 문장만 보내고, 키를 쓰는 호출은 여기서만 한다.
 import { NextResponse } from 'next/server';
-import { canSend, MAX_CHARS, MAX_SENTENCES } from '../../../lib/analysis/batch';
+import { canSend, contextBefore, MAX_CHARS, MAX_CONTEXT, MAX_SENTENCES } from '../../../lib/analysis/batch';
 import { normalizeMentions } from '../../../lib/analysis/graph';
 import type { Readings } from '../../../lib/server/aiReadings';
 import { loadAiSettings, logAiCall, msUntilReset, reserveSentences, saveReadings, setAiOn } from '../../../lib/server/aiUsage';
@@ -14,6 +14,10 @@ const validSentences = (value: unknown): value is string[] => Array.isArray(valu
   && value.length <= MAX_SENTENCES
   && value.every((s) => typeof s === 'string' && canSend(s))
   && countChars(value) <= MAX_CHARS;
+
+const validContext = (value: unknown): value is string[] => Array.isArray(value)
+  && value.length <= MAX_CONTEXT
+  && value.every((s) => typeof s === 'string' && canSend(s));
 
 // 사용자마다 하루 한도를 세므로 로그인도 설정돼 있어야 한다
 const aiEnabled = () => llmConfig().enabled && accountsEnabled();
@@ -51,7 +55,8 @@ export async function PUT(request: Request) {
   }
 }
 
-// POST { sentences } → { mentions, retryAfterMs? }. AI가 읽지 않은 문장의 자리는 null이다.
+// POST { sentences, context? } → { mentions, retryAfterMs? }. AI가 읽지 않은 문장의 자리는 null이다.
+// context는 참고할 앞 문장이라 하루 한도에 세지 않고 결과도 돌려주지 않는다.
 // 하루 한도 때문에 보내지 못한 문장이 있으면 retryAfterMs에 초기화까지 남은 시간을 담는다
 export async function POST(request: Request) {
   if (!aiEnabled()) return NextResponse.json({ error: 'llm-disabled' }, { status: 503 });
@@ -59,12 +64,14 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: SIGN_IN_REQUIRED }, { status: 401 });
 
   let sentences: unknown;
+  let context: unknown;
   try {
-    ({ sentences } = await request.json());
+    ({ sentences, context = [] } = await request.json());
   } catch {
     return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
   }
   if (!validSentences(sentences)) return NextResponse.json({ error: 'invalid-sentences' }, { status: 400 });
+  if (!validContext(context)) return NextResponse.json({ error: 'invalid-context' }, { status: 400 });
 
   const version = readingsVersion();
   let reservation;
@@ -84,7 +91,7 @@ export async function POST(request: Request) {
     const startedAt = Date.now();
     try {
       // 사용량을 이미 더했으므로, 브라우저가 연결을 끊어도 AI 응답은 끝까지 받는다
-      const { mentions, tokens } = await analyzeWithLlm(toRead);
+      const { mentions, tokens } = await analyzeWithLlm(toRead, contextBefore([...context, ...sentences], context.length + sentences.indexOf(toRead[0])));
       const durationMs = Date.now() - startedAt;
       normalizeMentions(mentions, toRead).forEach((list, i) => {
         if (mentions[i]) fresh.set(toRead[i], list);

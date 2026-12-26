@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { canSend, takeBatch } from './batch';
+import { canSend, contextBefore, takeBatch } from './batch';
 
 test('앞에서부터 40문장, 합계 1,000자까지 고른다', () => {
   expect(takeBatch(Array(61).fill('짧다.'))).toHaveLength(40);
@@ -10,4 +10,12 @@ test('앞에서부터 40문장, 합계 1,000자까지 고른다', () => {
 
 test('500자가 넘는 문장은 보내지 않는다', () => {
   expect([canSend('가'.repeat(500)), canSend('가'.repeat(501))]).toEqual([true, false]);
+});
+
+test('참고할 문장은 바로 앞 세 개까지고, 500자가 넘는 문장은 뺀다', () => {
+  const all = ['하나', '둘', '셋', '넷', '다섯'];
+  expect(contextBefore(all, 4)).toEqual(['둘', '셋', '넷']);
+  expect(contextBefore(all, 1)).toEqual(['하나']);
+  expect(contextBefore(all, 0)).toEqual([]);
+  expect(contextBefore(['하나', '가'.repeat(501), '셋'], 2)).toEqual(['하나']);
 });

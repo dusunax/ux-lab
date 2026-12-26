@@ -28,6 +28,8 @@ role은 문장 안에서 맡은 역할이 분명할 때만 붙이고, 아니면 
 - cause: 같은 문장에 나온 감정의 이유. "댓글이 달려서 뿌듯했다"의 댓글. 감정 자신에는 붙이지 않는다.
   mentions는 원문에 나온 순서로 쓰되, cause는 그 감정보다 앞에 쓴다.
 
+context가 있으면 sentences 바로 앞에 있던 문장들이다. 상황을 이해하는 데만 참고하고, 결과에는 넣지 않는다.
+
 문장마다 mentions보다 feeling을 먼저 쓴다. feeling은 글쓴이나 등장인물이 느꼈을 감정 이름이고, 사실만 적은 문장이면 null이다. feeling이 있으면 mentions 맨 뒤에 emotion으로도 넣고, 그 감정의 이유인 말에는 cause를 붙인다.
 
 반드시 JSON만 답한다: {"sentences":[{"i":0,"feeling":null,"mentions":[{"label":"동생","type":"person","surface":"동생과","role":"with"},{"label":"망원경","type":"topic","surface":"망원경을"}]}]}`;
@@ -60,7 +62,7 @@ function parseResponse(content: string, count: number): (LlmMention[] | null)[] 
   return result;
 }
 
-export async function analyzeWithLlm(sentences: string[]): Promise<{ mentions: (LlmMention[] | null)[]; tokens: number }> {
+export async function analyzeWithLlm(sentences: string[], context: string[] = []): Promise<{ mentions: (LlmMention[] | null)[]; tokens: number }> {
   const { apiKey, model } = llmConfig();
   const response = await fetch(OPENROUTER_URL, {
     method: 'POST',
@@ -74,7 +76,7 @@ export async function analyzeWithLlm(sentences: string[]): Promise<{ mentions: (
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: JSON.stringify({ sentences: sentences.map((text, i) => ({ i, text })) }) },
+        { role: 'user', content: JSON.stringify({ ...(context.length && { context }), sentences: sentences.map((text, i) => ({ i, text })) }) },
       ],
     }),
   });

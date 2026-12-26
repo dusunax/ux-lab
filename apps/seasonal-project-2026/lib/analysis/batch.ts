@@ -2,6 +2,7 @@
 // 브라우저가 이만큼씩 나누고, 서버도 같은 값으로 확인한다.
 export const MAX_SENTENCES = 40;
 export const MAX_CHARS = 1000;
+export const MAX_CONTEXT = 3;
 const MAX_SENTENCE_LENGTH = 500;
 
 export const canSend = (sentence: string) => sentence.length <= MAX_SENTENCE_LENGTH;
@@ -12,3 +13,7 @@ export function takeBatch(sentences: string[]): string[] {
   const end = sentences.findIndex((s, i) => i === MAX_SENTENCES || (chars += s.length) > MAX_CHARS);
   return end === -1 ? sentences : sentences.slice(0, end);
 }
+
+// index번째 문장의 바로 앞 문장들. 반어와 숨은 감정은 앞 상황이 있어야 읽힌다
+export const contextBefore = (sentences: string[], index: number): string[] =>
+  sentences.slice(Math.max(0, index - MAX_CONTEXT), index).filter(canSend);

@@ -13,3 +13,10 @@ test('다른 기기에서 껐다는 응답(403)에만 설정을 다시 확인한
   await expect(engine.analyze(['첫 문장이다.'])).rejects.toThrow();
   expect(onOff).toHaveBeenCalledOnce();
 });
+
+test('읽을 문장과 참고할 앞 문장을 나눠 보낸다', async () => {
+  let body: unknown;
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return Response.json({ mentions: [[]] }); });
+  await createLlmEngine(() => {}).analyze(['읽을 문장.'], ['앞 문장.']);
+  expect(body).toEqual({ sentences: ['읽을 문장.'], context: ['앞 문장.'] });
+});

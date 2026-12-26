@@ -200,3 +200,20 @@ test('저장된 결과가 있는 문장의 별은 불러오는 동안 태어날 
   expect(seen).toEqual([[], ['숲'], []]);
   analyzer.update('');
 });
+
+test('묶음마다 바로 앞 세 문장을 참고용으로 함께 보낸다', async () => {
+  const contexts: (string[] | undefined)[] = [];
+  const analyzer = createAnalyzer({
+    fast: { id: 'fast', name: '규칙', analyze: (sentences) => sentences.map(() => []) },
+    deep: { id: 'llm', name: 'AI', analyze: (sentences, context) => { contexts.push(context); return sentences.map(() => []); } },
+    idleMs: 60_000,
+    onResult: () => {},
+  });
+  analyzer.update(lines(50));
+  await analyzer.refine();
+  expect(contexts).toEqual([[], ['문장 37.', '문장 38.', '문장 39.']]);
+  analyzer.update(lines(50).replace('문장 20.', '고친 문장.')); // 이미 읽은 문장도 참고로는 보낸다
+  await analyzer.refine();
+  expect(contexts[2]).toEqual(['문장 17.', '문장 18.', '문장 19.']);
+  analyzer.update('');
+});
