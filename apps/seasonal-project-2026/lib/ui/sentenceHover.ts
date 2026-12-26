@@ -11,6 +11,7 @@ export function initSentenceHover(input: HTMLTextAreaElement, onChange: (sentenc
   const content = layer.appendChild(document.createTextNode(''));
   input.before(layer);
   let current: string | null = null;
+  let mouse: { x: number; y: number } | null = null;
 
   function show(found: readonly [number, number] | null) {
     if (found) paint(...found);
@@ -53,9 +54,16 @@ export function initSentenceHover(input: HTMLTextAreaElement, onChange: (sentenc
   }
 
   input.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'mouse') show(sentenceAt(event.clientX, event.clientY));
+    if (event.pointerType !== 'mouse') return;
+    mouse = { x: event.clientX, y: event.clientY };
+    show(sentenceAt(mouse.x, mouse.y));
   });
-  input.addEventListener('scroll', () => { if (current !== null) fit(); });
-  input.addEventListener('pointerleave', () => show(null));
-  input.addEventListener('input', () => show(null)); // 쓰는 동안에는 밤하늘을 흐리지 않는다
+  // 휠로 넘기면 마우스는 그대로여도 그 아래 문장이 바뀐다
+  input.addEventListener('scroll', () => { if (mouse) show(sentenceAt(mouse.x, mouse.y)); });
+  function clear() {
+    mouse = null;
+    show(null);
+  }
+  input.addEventListener('pointerleave', clear);
+  input.addEventListener('input', clear); // 쓰는 동안에는 밤하늘을 흐리지 않는다
 }

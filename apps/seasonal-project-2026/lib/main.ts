@@ -112,7 +112,10 @@ export function startApp() {
       soundedId = node?.id ?? null;
     },
   });
-  const pick = (id: string | null) => constellation.select(id);
+  const pick = (id: string | null) => {
+    constellation.select(id);
+    if (hovered) lightHovered();
+  };
   const clist = initConstellationList({ getGraph: () => latest, onPick: pick, onRemove: (id) => cnames.remove(id) });
   const cnames = initConstellationNames({
     membersOf: (anchor) => constellation.membersOf(anchor),
