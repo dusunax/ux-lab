@@ -185,6 +185,7 @@ textarea {
   pointer-events: none;
 }
 .journal-marks[hidden] { display: none; }
+.journal-marks::highlight(hovered-sentence) { background-color: rgba(240, 214, 143, 0.14); }
 .journal-marks mark { padding: 0.25rem 0; border-radius: 3px; background: rgba(240, 214, 143, 0.24); color: transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 textarea::placeholder { color: rgba(228, 217, 200, 0.28); }
