@@ -225,3 +225,20 @@ test('묶음마다 바로 앞 세 문장을 참고용으로 함께 보낸다', a
   expect(contexts[2]).toEqual(['문장 17.', '문장 18.', '문장 19.']);
   analyzer.update('');
 });
+
+test('첫 묶음을 줄였을 때만 뒤 문장을 참고용으로 함께 보낸다', async () => {
+  const after: (string[] | undefined)[] = [];
+  const analyzer = createAnalyzer({
+    fast: { id: 'fast', name: '규칙', analyze: (sentences) => sentences.map(() => []) },
+    deep: { id: 'llm', name: 'AI', analyze: (sentences, _, next) => { after.push(next); return sentences.map(() => []); } },
+    idleMs: 60_000,
+    onResult: () => {},
+  });
+  analyzer.update(lines(50));
+  await analyzer.refine();
+  expect(after).toEqual([lines(40).split('\n').slice(10), []]);
+  analyzer.update(lines(50).replace('문장 20.', '고친 문장.'));
+  await analyzer.refine();
+  expect(after[2]).toEqual([]);
+  analyzer.update('');
+});

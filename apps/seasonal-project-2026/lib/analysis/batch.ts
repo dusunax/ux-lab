@@ -18,3 +18,9 @@ export function takeBatch(sentences: string[], limit = MAX_SENTENCES): string[] 
 // index번째 문장의 바로 앞 문장들. 반어와 숨은 감정은 앞 상황이 있어야 읽힌다
 export const contextBefore = (sentences: string[], index: number): string[] =>
   sentences.slice(Math.max(0, index - MAX_CONTEXT), index).filter(canSend);
+
+// batch 뒤로 이어지는 문장들. 반어의 단서가 뒤에 나오기도 한다. batch와 합쳐 한 묶음의 상한을 지킨다
+export function contextAfter(sentences: string[], batch: string[]): string[] {
+  const next = sentences.slice(sentences.indexOf(batch[batch.length - 1]) + 1).filter(canSend);
+  return takeBatch([...batch, ...next]).slice(batch.length);
+}

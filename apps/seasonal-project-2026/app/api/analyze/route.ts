@@ -55,8 +55,8 @@ export async function PUT(request: Request) {
   }
 }
 
-// POST { sentences, context? } → { mentions, retryAfterMs? }. AI가 읽지 않은 문장의 자리는 null이다.
-// context는 참고할 앞 문장이라 하루 한도에 세지 않고 결과도 돌려주지 않는다.
+// POST { sentences, context?, after? } → { mentions, retryAfterMs? }. AI가 읽지 않은 문장의 자리는 null이다.
+// context와 after는 참고할 앞뒤 문장이라 하루 한도에 세지 않고 결과도 돌려주지 않는다.
 // 하루 한도 때문에 보내지 못한 문장이 있으면 retryAfterMs에 초기화까지 남은 시간을 담는다
 export async function POST(request: Request) {
   if (!aiEnabled()) return NextResponse.json({ error: 'llm-disabled' }, { status: 503 });
@@ -65,13 +65,15 @@ export async function POST(request: Request) {
 
   let sentences: unknown;
   let context: unknown;
+  let after: unknown;
   try {
-    ({ sentences, context = [] } = await request.json());
+    ({ sentences, context = [], after = [] } = await request.json());
   } catch {
     return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
   }
   if (!validSentences(sentences)) return NextResponse.json({ error: 'invalid-sentences' }, { status: 400 });
   if (!validContext(context)) return NextResponse.json({ error: 'invalid-context' }, { status: 400 });
+  if (!Array.isArray(after) || !validSentences([...sentences, ...after])) return NextResponse.json({ error: 'invalid-after' }, { status: 400 });
 
   const version = readingsVersion();
   let reservation;
@@ -91,7 +93,11 @@ export async function POST(request: Request) {
     const startedAt = Date.now();
     try {
       // 사용량을 이미 더했으므로, 브라우저가 연결을 끊어도 AI 응답은 끝까지 받는다
-      const { mentions, tokens } = await analyzeWithLlm(toRead, contextBefore([...context, ...sentences], context.length + sentences.indexOf(toRead[0])));
+      const { mentions, tokens } = await analyzeWithLlm(
+        toRead,
+        contextBefore([...context, ...sentences], context.length + sentences.indexOf(toRead[0])),
+        [...sentences.slice(sentences.indexOf(toRead[toRead.length - 1]) + 1), ...after],
+      );
       const durationMs = Date.now() - startedAt;
       normalizeMentions(mentions, toRead).forEach((list, i) => {
         if (mentions[i]) fresh.set(toRead[i], list);
