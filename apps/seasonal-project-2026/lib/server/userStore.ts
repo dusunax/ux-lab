@@ -50,15 +50,15 @@ export async function saveUsername(user: SessionUser, username: string): Promise
   });
 }
 
-// 사용자와 그 일지, 문장, 별, 별자리를 모두 지운다
+// 사용자와 그 이야기, 문장, 별, 별자리를 모두 지운다
 export async function deleteUser(user: SessionUser): Promise<boolean> {
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return false;
     await tx.run(
-      'MATCH (:User {id: $userId})-[:OWNS]->(:Journal)-[:CONTAINS|HAS_ENTITY|HAS_CONSTELLATION]->(n) DETACH DELETE n',
+      'MATCH (:User {id: $userId})-[:OWNS]->(:Story)-[:CONTAINS|HAS_ENTITY|HAS_CONSTELLATION]->(n) DETACH DELETE n',
       { userId: user.id },
     );
-    await tx.run('MATCH (u:User {id: $userId}) OPTIONAL MATCH (u)-[:OWNS]->(j:Journal) DETACH DELETE j, u', { userId: user.id });
+    await tx.run('MATCH (u:User {id: $userId}) OPTIONAL MATCH (u)-[:OWNS]->(story:Story) DETACH DELETE story, u', { userId: user.id });
     return true;
   });
 }

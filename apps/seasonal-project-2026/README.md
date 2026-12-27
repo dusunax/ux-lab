@@ -173,7 +173,7 @@ Neo4j Browser는 http://localhost:7474 에서 열린다. 포트는 `127.0.0.1`�
 - 로그인은 선택이다. Google에는 `openid` 범위만 요청하고, 저장소에는 Google 고유 번호로 만든 id(`google-<번호>`)만 넣는다. 이름과 이메일은 받지 않는다.
 - 사용자는 로그인할 때만 만들고, 저장 요청은 이미 있는 사용자만 받는다. 처음 로그인하면 `별지기 4821`처럼 유저네임을 만들어 저장한다. 계정 팝업에서 20자까지 바꿀 수 있고, 자기 화면에만 보이므로 다른 사람과 겹쳐도 된다.
 - 세션은 암호화된 쿠키에만 두고 30일 뒤 끝난다. 서버는 저장값의 주인을 이 쿠키로만 정한다. 화면이 알고 있던 계정과 쿠키의 계정이 다르면 저장을 거절한다.
-- 로그인한 뒤 열면 `GET /api/journal`로 계정의 일지를 불러와 무엇을 남길지 정한다(`lib/model/syncDecision.ts`).
+- 로그인한 뒤 열면 `GET /api/stories`로 계정의 이야기를 불러와 무엇을 남길지 정한다(`lib/model/syncDecision.ts`).
 
 | 상황 | 하는 일 |
 |---|---|
@@ -185,13 +185,13 @@ Neo4j Browser는 http://localhost:7474 에서 열린다. 포트는 `127.0.0.1`�
 | 브라우저에 다른 계정으로 쓰던 글이 남아 있다 | 계정이 비어 있어도 묻는다 |
 
 - 로그아웃하면 저장을 마친 뒤 브라우저의 글과 별자리를 지운다. 저장하지 못하면 로그아웃하지 않고 알린다. `나중에`를 고른 글과 로그아웃하는 동안 다른 탭에서 바꾼 글은 계정에 없으므로 지우지 않는다.
-- 계정 팝업의 `계정 삭제`는 `DELETE /api/account`로 사용자와 일지, 문장, 별, 별자리를 한 트랜잭션에서 지우고, 로그아웃한 뒤 이 브라우저의 글도 지운다. 어느 글을 남길지 고르지 않았으면 브라우저의 글은 남긴다.
+- 계정 팝업의 `계정 삭제`는 `DELETE /api/account`로 사용자와 이야기, 문장, 별, 별자리를 한 트랜잭션에서 지우고, 로그아웃한 뒤 이 브라우저의 글도 지운다. 어느 글을 남길지 고르지 않았으면 브라우저의 글은 남긴다.
 - 삭제하면 다른 기기의 로그인도 풀린다. 쿠키에 로그인한 때(`since`)를, 사용자에 가입한 때(`createdAt`)를 적어 두고 비교하므로, 삭제한 뒤 다시 가입해도 삭제 전에 로그인한 기기는 새 계정에 쓰지 못한다.
 - 다른 탭에서 로그인하거나 로그아웃하면 이 탭도 새로고침해 맞춘다. 이 탭에서 쓰던 글이 있으면 어느 글을 남길지 묻는다.
-- 그다음부터는 글과 별자리가 바뀔 때마다 2초 기다렸다가 `PUT /api/journal`, `PUT /api/constellations`로 쓴다. 저장 요청은 하나씩 보내고, 보내는 동안 또 바뀌면 끝난 뒤 마지막 값을 다시 보낸다. 탭을 닫을 때 기다리던 저장은 바로 보낸다.
+- 그다음부터는 글과 별자리가 바뀔 때마다 2초 기다렸다가 `PUT /api/stories`, `PUT /api/constellations`로 쓴다. 저장 요청은 하나씩 보내고, 보내는 동안 또 바뀌면 끝난 뒤 마지막 값을 다시 보낸다. 탭을 닫을 때 기다리던 저장은 바로 보낸다.
 - 저장할 때마다 글과 별자리에 새 버전을 따로 붙인다. 브라우저는 자기가 아는 버전을 함께 보내고, 서버는 저장된 버전이 그 안에 없으면 덮지 않고 412로 답한다. 그러면 계정의 글을 다시 불러와 위 표대로 정한다.
 - 묻는 창에는 계정의 글을 저장한 때와 이 브라우저의 글을 마지막으로 바꾼 때를 보여 준다. 고르지 않은 글은 따로 보관하지 않는다.
-- 서버는 브라우저가 보낸 그래프를 믿지 않는다. 원문과 직접 고른 별 종류만 받아 같은 규칙 엔진으로 다시 분석하고, 한 트랜잭션에서 그 일지의 문장·언급·관계를 바꿔 쓴다.
+- 서버는 브라우저가 보낸 그래프를 믿지 않는다. 원문과 직접 고른 별 종류만 받아 같은 규칙 엔진으로 다시 분석하고, 한 트랜잭션에서 그 이야기의 문장·언급·관계를 바꿔 쓴다.
 - 원격 저장소가 꺼져 있거나 연결되지 않으면 몇 초 안에 포기하고, 브라우저 저장만으로 계속 쓸 수 있다.
 - 저장소 접속 정보와 Google 비밀 키는 서버 환경변수로만 읽는다. 브라우저에는 켜졌는지와 자기 계정 id만 알린다.
 - 저장하는 정보와 지우는 방법은 개인정보처리방침(`/privacy`)에 적고, 계정 팝업에서 연다. 저장하는 값이나 글을 보내는 곳이 바뀌면(예: LLM 엔진을 켤 때) 이 페이지도 함께 고친다.
@@ -200,17 +200,18 @@ Neo4j Browser는 http://localhost:7474 에서 열린다. 포트는 `127.0.0.1`�
 
 ```mermaid
 flowchart LR
-  user((User)) -- OWNS --> journal((Journal))
-  journal -- CONTAINS --> sentence((Sentence))
+  user((User)) -- OWNS --> story((Story))
+  story -- CONTAINS --> sentence((Sentence))
   sentence -- "MENTIONS<br/>surface, role" --> entity((Entity))
   entity -- "RELATES<br/>P710 · P276 · P585 · P828" --> entity
-  journal -- HAS_ENTITY --> entity
-  journal -- HAS_CONSTELLATION --> constellation((Constellation))
+  story -- HAS_ENTITY --> entity
+  story -- HAS_CONSTELLATION --> constellation((Constellation))
   constellation -- ANCHORED_AT --> entity
   constellation -- HAS_MEMBER --> entity
 ```
 
-- `Entity`는 별 하나다. 일지 안에서 별 이름(`label`)으로 유일하고, 종류·별 목록 번호(OJ)·달을 함께 둔다.
+- `Story`는 글 하나다. 문장, 별, 별자리를 이야기마다 따로 둔다.
+- `Entity`는 별 하나다. 이야기 안에서 별 이름(`label`)으로 유일하고, 종류·별 목록 번호(OJ)·달을 함께 둔다.
 - `RELATES`는 [관계](#관계)의 네 가지다. 근거 문장 id를 함께 둔다.
 - 함께 나온 말을 잇는 선(공출현)은 저장하지 않는다. 같은 문장을 `MENTIONS`하는 두 별을 세는 질의로 구한다.
 - 별자리는 이름 지을 때의 구성원을 그대로 둔다. 글에서 사라진 구성원도 별자리가 가리키는 동안은 지우지 않는다. 중심별이 사라진 별자리는 브라우저가 지워 저장한다.
@@ -218,7 +219,7 @@ flowchart LR
 예를 들어 별 사이 공출현 선은 이렇게 구한다.
 
 ```cypher
-MATCH (:Journal {id: $journalId})-[:CONTAINS]->(s)-[:MENTIONS]->(a), (s)-[:MENTIONS]->(b)
+MATCH (:Story {id: $storyId})-[:CONTAINS]->(s)-[:MENTIONS]->(a), (s)-[:MENTIONS]->(b)
 WHERE a.label < b.label
 RETURN a.label AS source, b.label AS target, count(s) AS weight
 ```
@@ -291,7 +292,7 @@ seasonal-project-2026/
 │       │   └── llm.ts          # 서버 전용 LLM 호출(키·모델·프롬프트)
 │       ├── auth/[...nextauth]/route.ts # Google 로그인(next-auth)
 │       ├── account/route.ts    # 계정 삭제(Neo4j)
-│       ├── journal/route.ts    # 일지 불러오기·저장(Neo4j)
+│       ├── stories/route.ts    # 이야기 불러오기·저장(Neo4j)
 │       ├── username/route.ts   # 유저네임 바꾸기(Neo4j)
 │       └── constellations/route.ts # 별자리 저장(Neo4j)
 ├── lib/
@@ -319,7 +320,7 @@ seasonal-project-2026/
 │   │   ├── aiReadings.ts       # AI가 읽은 문장의 결과 저장
 │   │   ├── aiUsage.ts          # AI 분석 하루 한도와 하루 합계 기록
 │   │   ├── neo4j.ts            # 드라이버, 유일 제약, 읽기·쓰기 트랜잭션
-│   │   ├── journalStore.ts     # 일지 그래프 저장·조회
+│   │   ├── storyStore.ts       # 이야기 그래프 저장·조회
 │   │   ├── userStore.ts        # 사용자 만들기, 유저네임 저장, 계정 삭제
 │   │   └── validate.ts         # API 입력 검사
 │   ├── audio/

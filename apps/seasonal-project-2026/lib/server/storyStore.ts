@@ -1,8 +1,8 @@
-// 일지 그래프 저장소(서버 전용). 모델:
-//   (:User {id, username, createdAt})-[:OWNS]->(:Journal {id, year, text, starTypes, updatedAt, textVersion, constellationsVersion, aiReadings})
-//   (:Journal)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, journalId, label, type, catalogId, month})
-//   (:Journal)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
-//   (:Journal)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
+// 이야기 그래프 저장소(서버 전용). 모델:
+//   (:User {id, username, createdAt})-[:OWNS]->(:Story {id, year, text, starTypes, updatedAt, textVersion, constellationsVersion, aiReadings})
+//   (:Story)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, storyId, label, type, catalogId, month})
+//   (:Story)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
+//   (:Story)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
 // 함께 나온 말(공출현) 선은 저장하지 않는다. 같은 문장을 MENTIONS하는 두 개체를 세는 질의로 구한다.
 // 그래프는 클라이언트가 보낸 것을 믿지 않고, 서버가 같은 규칙 엔진으로 원문을 다시 분석해 쓴다.
 import { buildGraph, normalizeMentions, splitSentences } from '../analysis/graph';
@@ -17,10 +17,10 @@ import { read, write } from './neo4j';
 import { lockUser, type SessionUser } from './userStore';
 import type { SaveVersion } from './validate';
 
-export const JOURNAL_YEAR = '2026';
+export const STORY_YEAR = '2026';
 const PREDICATE: Record<RelationType, string> = { with: 'P710', at: 'P276', when: 'P585', cause: 'P828' };
 
-export const journalIdOf = (userId: string) => `${userId}:${JOURNAL_YEAR}`;
+export const storyIdOf = (userId: string) => `${userId}:${STORY_YEAR}`;
 
 // 원문 → 저장할 문장·개체·언급·관계. 화면과 같은 규칙(별 개수 제한 포함)을 따른다
 export function analyzeForStore(text: string, starTypes: StarTypes = []) {
@@ -44,7 +44,7 @@ export function analyzeForStore(text: string, starTypes: StarTypes = []) {
   return { sentences: sentences.map((t, idx) => ({ idx, text: t })), entities, mentions: mentionRows, relations };
 }
 
-export interface StoredJournal {
+export interface StoredStory {
   text: string;
   starTypes: StarTypes;
   updatedAt: string;
@@ -52,44 +52,44 @@ export interface StoredJournal {
 
 // 저장할 때마다 바뀌는 값. 버전을 넣기 전에 저장했거나 저장한 적이 없으면 ''
 export interface Versions {
-  journal: string;
+  story: string;
   constellations: string;
 }
 
 // changed: 다른 기기나 탭에서 바꾼 뒤라 저장하지 않았다
 export type SaveResult = 'saved' | 'changed' | 'signed-out';
 
-async function loadVersions(tx: ManagedTransaction, journalId: string): Promise<Versions> {
+async function loadVersions(tx: ManagedTransaction, storyId: string): Promise<Versions> {
   const result = await tx.run(
-    `OPTIONAL MATCH (j:Journal {id: $journalId})
-     RETURN coalesce(j.textVersion, '') AS journal, coalesce(j.constellationsVersion, '') AS constellations`,
-    { journalId },
+    `OPTIONAL MATCH (story:Story {id: $storyId})
+     RETURN coalesce(story.textVersion, '') AS story, coalesce(story.constellationsVersion, '') AS constellations`,
+    { storyId },
   );
-  return { journal: result.records[0].get('journal'), constellations: result.records[0].get('constellations') };
+  return { story: result.records[0].get('story'), constellations: result.records[0].get('constellations') };
 }
 
-export async function loadJournal(userId: string): Promise<{
-  journal: StoredJournal | null; constellations: ConstellationRecord[]; versions: Versions;
+export async function loadStory(userId: string): Promise<{
+  story: StoredStory | null; constellations: ConstellationRecord[]; versions: Versions;
 }> {
-  const journalId = journalIdOf(userId);
+  const storyId = storyIdOf(userId);
   return read(async (tx) => {
     // 읽는 사이 저장되면 옛 버전에 새 글이 붙도록 버전부터 읽는다. 반대면 바뀐 것을 놓친다
-    const versions = await loadVersions(tx, journalId);
-    const j = await tx.run(
-      'MATCH (:User {id: $userId})-[:OWNS]->(j:Journal {id: $journalId}) RETURN j.text AS text, j.starTypes AS starTypes, j.updatedAt AS updatedAt',
-      { userId, journalId },
+    const versions = await loadVersions(tx, storyId);
+    const story = await tx.run(
+      'MATCH (:User {id: $userId})-[:OWNS]->(story:Story {id: $storyId}) RETURN story.text AS text, story.starTypes AS starTypes, story.updatedAt AS updatedAt',
+      { userId, storyId },
     );
     const c = await tx.run(
-      `MATCH (:User {id: $userId})-[:OWNS]->(:Journal {id: $journalId})-[:HAS_CONSTELLATION]->(c:Constellation)
+      `MATCH (:User {id: $userId})-[:OWNS]->(:Story {id: $storyId})-[:HAS_CONSTELLATION]->(c:Constellation)
        OPTIONAL MATCH (c)-[:ANCHORED_AT]->(a:Entity)
        OPTIONAL MATCH (c)-[:HAS_MEMBER]->(m:Entity)
        RETURN c.id AS id, c.name AS name, c.createdAt AS createdAt, a.label AS anchor, collect(m.label) AS members
        ORDER BY c.createdAt`,
-      { userId, journalId },
+      { userId, storyId },
     );
-    const row = j.records[0];
+    const row = story.records[0];
     return {
-      journal: row ? { text: row.get('text') ?? '', starTypes: starTypesFromJson(row.get('starTypes')), updatedAt: row.get('updatedAt') ?? '' } : null,
+      story: row ? { text: row.get('text') ?? '', starTypes: starTypesFromJson(row.get('starTypes')), updatedAt: row.get('updatedAt') ?? '' } : null,
       constellations: c.records
         .filter((r) => r.get('anchor'))
         .map((r) => ({
@@ -101,62 +101,62 @@ export async function loadJournal(userId: string): Promise<{
   });
 }
 
-// 한 트랜잭션에서 그 일지의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다.
-export async function saveJournal(
+// 한 트랜잭션에서 그 이야기의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다.
+export async function saveStory(
   user: SessionUser, text: string, starTypes: StarTypes, { base, version }: SaveVersion,
 ): Promise<SaveResult> {
   const userId = user.id;
-  const journalId = journalIdOf(userId);
+  const storyId = storyIdOf(userId);
   const data = analyzeForStore(text, starTypes);
   const updatedAt = new Date().toISOString();
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return 'signed-out';
-    if (!base.includes((await loadVersions(tx, journalId)).journal)) return 'changed';
+    if (!base.includes((await loadVersions(tx, storyId)).story)) return 'changed';
     await tx.run(
       `MATCH (u:User {id: $userId})
-       MERGE (j:Journal {id: $journalId})
-       SET j.year = $year, j.text = $text, j.starTypes = $starTypes, j.updatedAt = $updatedAt, j.textVersion = $version
-       MERGE (u)-[:OWNS]->(j)`,
-      { userId, journalId, year: JOURNAL_YEAR, text, starTypes: JSON.stringify(starTypes), updatedAt, version },
+       MERGE (story:Story {id: $storyId})
+       SET story.year = $year, story.text = $text, story.starTypes = $starTypes, story.updatedAt = $updatedAt, story.textVersion = $version
+       MERGE (u)-[:OWNS]->(story)`,
+      { userId, storyId, year: STORY_YEAR, text, starTypes: JSON.stringify(starTypes), updatedAt, version },
     );
-    const readings = await loadReadingsJson(tx, journalId);
-    if (readings) await storeReadingsJson(tx, journalId, pruneReadings(readings, data.sentences.map((s) => s.text)));
-    await tx.run('MATCH (:Journal {id: $journalId})-[:CONTAINS]->(s:Sentence) DETACH DELETE s', { journalId });
-    await tx.run('MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(:Entity)-[r:RELATES]->() DELETE r', { journalId });
+    const readings = await loadReadingsJson(tx, storyId);
+    if (readings) await storeReadingsJson(tx, storyId, pruneReadings(readings, data.sentences.map((s) => s.text)));
+    await tx.run('MATCH (:Story {id: $storyId})-[:CONTAINS]->(s:Sentence) DETACH DELETE s', { storyId });
+    await tx.run('MATCH (:Story {id: $storyId})-[:HAS_ENTITY]->(:Entity)-[r:RELATES]->() DELETE r', { storyId });
     await tx.run(
-      `MATCH (j:Journal {id: $journalId})
+      `MATCH (story:Story {id: $storyId})
        UNWIND $sentences AS s
-       CREATE (j)-[:CONTAINS {idx: toInteger(s.idx)}]->(:Sentence {id: $journalId + '#' + toString(toInteger(s.idx)), idx: toInteger(s.idx), text: s.text})`,
-      { journalId, sentences: data.sentences },
+       CREATE (story)-[:CONTAINS {idx: toInteger(s.idx)}]->(:Sentence {id: $storyId + '#' + toString(toInteger(s.idx)), idx: toInteger(s.idx), text: s.text})`,
+      { storyId, sentences: data.sentences },
     );
     await tx.run(
-      `MATCH (j:Journal {id: $journalId})
+      `MATCH (story:Story {id: $storyId})
        UNWIND $entities AS e
-       MERGE (n:Entity {key: $journalId + '/' + e.label})
-       SET n.journalId = $journalId, n.label = e.label, n.type = e.type, n.catalogId = e.catalogId, n.month = e.month
-       MERGE (j)-[:HAS_ENTITY]->(n)`,
-      { journalId, entities: data.entities },
+       MERGE (n:Entity {key: $storyId + '/' + e.label})
+       SET n.storyId = $storyId, n.label = e.label, n.type = e.type, n.catalogId = e.catalogId, n.month = e.month
+       MERGE (story)-[:HAS_ENTITY]->(n)`,
+      { storyId, entities: data.entities },
     );
     await tx.run(
       `UNWIND $mentions AS m
-       MATCH (s:Sentence {id: $journalId + '#' + toString(toInteger(m.idx))})
-       MATCH (n:Entity {key: $journalId + '/' + m.label})
+       MATCH (s:Sentence {id: $storyId + '#' + toString(toInteger(m.idx))})
+       MATCH (n:Entity {key: $storyId + '/' + m.label})
        CREATE (s)-[:MENTIONS {surface: m.surface, role: m.role}]->(n)`,
-      { journalId, mentions: data.mentions },
+      { storyId, mentions: data.mentions },
     );
     await tx.run(
       `UNWIND $relations AS r
-       MATCH (a:Entity {key: $journalId + '/' + r.from})
-       MATCH (b:Entity {key: $journalId + '/' + r.to})
-       CREATE (a)-[:RELATES {type: r.type, predicate: r.predicate, sentenceId: $journalId + '#' + toString(toInteger(r.idx))}]->(b)`,
-      { journalId, relations: data.relations },
+       MATCH (a:Entity {key: $storyId + '/' + r.from})
+       MATCH (b:Entity {key: $storyId + '/' + r.to})
+       CREATE (a)-[:RELATES {type: r.type, predicate: r.predicate, sentenceId: $storyId + '#' + toString(toInteger(r.idx))}]->(b)`,
+      { storyId, relations: data.relations },
     );
     // 이제 어느 문장에도, 어느 별자리에도 없는 개체는 지운다
     await tx.run(
-      `MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(n:Entity)
+      `MATCH (:Story {id: $storyId})-[:HAS_ENTITY]->(n:Entity)
        WHERE NOT ()-[:MENTIONS]->(n) AND NOT ()-[:ANCHORED_AT|HAS_MEMBER]->(n)
        DETACH DELETE n`,
-      { journalId },
+      { storyId },
     );
     return 'saved';
   });
@@ -168,47 +168,47 @@ export async function saveConstellations(
   user: SessionUser, records: readonly ConstellationRecord[], { base, version }: SaveVersion,
 ): Promise<SaveResult> {
   const userId = user.id;
-  const journalId = journalIdOf(userId);
+  const storyId = storyIdOf(userId);
   const rows = records.map((r) => ({
     id: r.id, name: r.name, createdAt: r.createdAt, anchor: r.anchor,
     members: [...new Set([r.anchor, ...r.members])],
   }));
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return 'signed-out';
-    const current = await loadVersions(tx, journalId);
-    if (!base.includes(current.journal) || !base.includes(current.constellations)) return 'changed';
+    const current = await loadVersions(tx, storyId);
+    if (!base.includes(current.story) || !base.includes(current.constellations)) return 'changed';
     await tx.run(
       `MATCH (u:User {id: $userId})
-       MERGE (j:Journal {id: $journalId})
-       ON CREATE SET j.year = $year, j.text = ''
-       SET j.updatedAt = $updatedAt, j.constellationsVersion = $version
-       MERGE (u)-[:OWNS]->(j)`,
-      { userId, journalId, year: JOURNAL_YEAR, updatedAt: new Date().toISOString(), version },
+       MERGE (story:Story {id: $storyId})
+       ON CREATE SET story.year = $year, story.text = ''
+       SET story.updatedAt = $updatedAt, story.constellationsVersion = $version
+       MERGE (u)-[:OWNS]->(story)`,
+      { userId, storyId, year: STORY_YEAR, updatedAt: new Date().toISOString(), version },
     );
-    await tx.run('MATCH (:Journal {id: $journalId})-[:HAS_CONSTELLATION]->(c:Constellation) DETACH DELETE c', { journalId });
+    await tx.run('MATCH (:Story {id: $storyId})-[:HAS_CONSTELLATION]->(c:Constellation) DETACH DELETE c', { storyId });
     await tx.run(
-      `MATCH (j:Journal {id: $journalId})
+      `MATCH (story:Story {id: $storyId})
        UNWIND $rows AS r
-       CREATE (j)-[:HAS_CONSTELLATION]->(c:Constellation {key: $journalId + '/' + r.id, id: r.id, name: r.name, createdAt: r.createdAt})
-       WITH j, c, r
-       MERGE (a:Entity {key: $journalId + '/' + r.anchor})
-       ON CREATE SET a.journalId = $journalId, a.label = r.anchor
-       MERGE (j)-[:HAS_ENTITY]->(a)
+       CREATE (story)-[:HAS_CONSTELLATION]->(c:Constellation {key: $storyId + '/' + r.id, id: r.id, name: r.name, createdAt: r.createdAt})
+       WITH story, c, r
+       MERGE (a:Entity {key: $storyId + '/' + r.anchor})
+       ON CREATE SET a.storyId = $storyId, a.label = r.anchor
+       MERGE (story)-[:HAS_ENTITY]->(a)
        CREATE (c)-[:ANCHORED_AT]->(a)
-       WITH j, c, r
+       WITH story, c, r
        UNWIND r.members AS label
-       MERGE (m:Entity {key: $journalId + '/' + label})
-       ON CREATE SET m.journalId = $journalId, m.label = label
-       MERGE (j)-[:HAS_ENTITY]->(m)
+       MERGE (m:Entity {key: $storyId + '/' + label})
+       ON CREATE SET m.storyId = $storyId, m.label = label
+       MERGE (story)-[:HAS_ENTITY]->(m)
        CREATE (c)-[:HAS_MEMBER]->(m)`,
-      { journalId, rows },
+      { storyId, rows },
     );
     // 별자리에서 빠졌고 글에도 없는 개체는 지운다
     await tx.run(
-      `MATCH (:Journal {id: $journalId})-[:HAS_ENTITY]->(n:Entity)
+      `MATCH (:Story {id: $storyId})-[:HAS_ENTITY]->(n:Entity)
        WHERE NOT ()-[:MENTIONS]->(n) AND NOT ()-[:ANCHORED_AT|HAS_MEMBER]->(n)
        DETACH DELETE n`,
-      { journalId },
+      { storyId },
     );
     return 'saved';
   });

@@ -1,5 +1,5 @@
 // 별자리 저장 모델. 구성원을 이름 지을 때의 모습으로 고정해, 글이 바뀌어도 모양이 유지된다.
-// 브라우저에서는 임시 id(lib/model/user.ts)를 주인으로 적는다. 원격 저장소의 모양은 lib/server/journalStore.ts에 있다.
+// 브라우저에서는 임시 id(lib/model/user.ts)를 주인으로 적는다. 원격 저장소의 모양은 lib/server/storyStore.ts에 있다.
 import type { Graph } from '../analysis/types';
 import { readStored, store, STORAGE_KEYS } from '../storage';
 import { currentUser, newId } from './user';

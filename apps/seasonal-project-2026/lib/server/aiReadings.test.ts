@@ -19,13 +19,13 @@ test('지금 글에 없는 문장의 결과를 지우고 버전은 그대로 둔
 });
 
 test('AI가 읽는 동안 글에서 지운 문장은 저장하지 않는다', async () => {
-  const journal = { text: '남길 문장. 전에 읽은 문장.', json: packReadings('v1', new Map([['전에 읽은 문장.', []]])) };
+  const story = { text: '남길 문장. 전에 읽은 문장.', json: packReadings('v1', new Map([['전에 읽은 문장.', []]])) };
   const tx = {
     run: async (_: string, params: { json?: string }) => {
-      if (params.json) journal.json = params.json;
-      return { records: [{ get: (key: 'text' | 'json') => journal[key] }] };
+      if (params.json) story.json = params.json;
+      return { records: [{ get: (key: 'text' | 'json') => story[key] }] };
     },
   } as unknown as ManagedTransaction;
   await mergeReadings(tx, 'j', 'v1', new Map([['남길 문장.', mentions], ['지운 문장.', []]]));
-  expect([...parseReadings(journal.json, 'v1').keys()]).toEqual(['전에 읽은 문장.', '남길 문장.']);
+  expect([...parseReadings(story.json, 'v1').keys()]).toEqual(['전에 읽은 문장.', '남길 문장.']);
 });

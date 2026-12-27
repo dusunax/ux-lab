@@ -22,7 +22,7 @@
 | `app/api/analyze/route.ts` | 서버 프록시. `GET`은 사용 가능 여부, 켰는지, 오늘 사용량을 돌려주고 `PUT`은 켜거나 끈다. `POST`는 문장을 받아 결과를 돌려준다. 모두 로그인한 사용자만 쓴다 |
 | `lib/analysis/batch.ts` | 한 번에 보내는 양. 브라우저가 나누고 서버가 확인할 때 같이 쓴다 |
 | `lib/server/aiUsage.ts` | 켜고 끄는 설정, 사용자별 하루 한도와 하루 합계 기록([저장 구조](#저장-구조)) |
-| `lib/server/aiReadings.ts` | AI가 읽은 문장의 결과를 `Journal`에 저장하고 다시 쓴다([저장 구조](#저장-구조)) |
+| `lib/server/aiReadings.ts` | AI가 읽은 문장의 결과를 `Story`에 저장하고 다시 쓴다([저장 구조](#저장-구조)) |
 | `app/api/analyze/llm.ts` | 서버 전용 OpenRouter 호출. 키·모델·프롬프트가 여기에만 있다 |
 | `.env.example` | `OPENROUTER_API_KEY`, `LLM_MODEL` 자리 |
 
@@ -162,18 +162,18 @@ flowchart TD
 
 ### 저장 구조
 
-원격 저장소(Neo4j)의 `User`와 `Journal`에 속성을 더하고, 전체 합계를 적는 `AiLog` 노드만 새로 만든다. `AiLog`는 어떤 노드와도 연결하지 않는다.
+원격 저장소(Neo4j)의 `User`와 `Story`에 속성을 더하고, 전체 합계를 적는 `AiLog` 노드만 새로 만든다. `AiLog`는 어떤 노드와도 연결하지 않는다.
 
 ```mermaid
 erDiagram
-  User ||--o{ Journal : OWNS
+  User ||--o{ Story : OWNS
   User {
     string id PK
     string aiOnAt "추가: AI 분석을 켠 시각. 없으면 꺼짐"
     string aiDate "추가: 마지막으로 AI를 쓴 날짜"
     int aiSentences "추가: 그날 보낸 문장 수"
   }
-  Journal {
+  Story {
     string id PK "사용자 id:연도"
     string text
     string aiReadings "추가: 읽은 글의 결과 JSON"
@@ -204,12 +204,12 @@ erDiagram
 - 사용량은 AI에 보내기 전에 더하고, 남은 한도만큼만 보낸다. 일부러 실패시키거나 동시에 여러 번 보내도 한도를 넘지 못한다. 대신 AI 쪽 오류로 실패해도 더한 사용량은 되돌리지 않는다.
 - 계정을 지우고 다시 로그인하면 0부터 센다. 500문장 비용이 작고 전체 한도가 있어 따로 막지 않는다.
 
-**읽은 글(`Journal`)**
+**읽은 글(`Story`)**
 
 - `{ version, readings: { 문장: 결과 } }` 모양의 JSON이다. 한 글자라도 고치면 새 문장으로 본다.
 - `version`은 모델과 프롬프트 내용의 해시다. 달라지면 저장한 결과를 버린다.
 - 글을 저장할 때와 결과를 저장할 때 모두 지금 글에 없는 문장의 결과를 지운다. AI가 읽는 동안 지운 문장이 뒤늦게 온 결과와 함께 남지 않게 하기 위해서다. 글이 1만 자까지라 크기도 정해져 있다.
-- 계정에 일지가 아직 없으면 결과를 화면에만 보여 주고, 글이 저장된 뒤에 다시 읽는다.
+- 계정에 이야기가 아직 없으면 결과를 화면에만 보여 주고, 글이 저장된 뒤에 다시 읽는다.
 
 **사용 기록(`AiLog`)**
 
@@ -221,7 +221,7 @@ erDiagram
 - AI 호출이 끝난 뒤 한 번에 더한다. 한도를 다 써서 AI에 보내지 않은 요청은 세지 않는다.
 - 기록에 실패해도 분석 결과는 돌려준다.
 
-추가한 속성은 `User`와 `Journal`에 있어 계정을 삭제하면 함께 지워진다. `AiLog`에는 누구의 것인지 표시가 없어 지우지 않는다.
+추가한 속성은 `User`와 `Story`에 있어 계정을 삭제하면 함께 지워진다. `AiLog`에는 누구의 것인지 표시가 없어 지우지 않는다.
 
 **요청 하나를 처리하는 순서**
 
