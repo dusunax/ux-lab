@@ -7,6 +7,21 @@ export type AccountState = 'hidden' | 'signed-out' | 'signed-in';
 export type Keep = 'account' | 'browser';
 type SavedAt = Record<Keep, string | null | undefined>;
 
+const KEEP_COPY = {
+  conflict: {
+    title: '어느 글을 남길까요?',
+    message: '계정과 이 브라우저에 서로 다른 글이 있어요. 고르지 않은 글은 되돌릴 수 없어요. ‘나중에’를 누르면 둘 다 그대로 남아요.',
+    account: '계정의 글',
+    browser: '이 브라우저의 글',
+  },
+  add: {
+    title: '이 브라우저의 글을 추가할까요?',
+    message: '계정에 없는 글이 이 브라우저에 있어요. 지운 글은 되돌릴 수 없어요. ‘나중에’를 누르면 그대로 남아요.',
+    account: '지우기',
+    browser: '새 이야기로 추가',
+  },
+};
+
 interface AccountOptions {
   onOpen: () => void;
   onSignIn: () => Promise<void>;
@@ -171,10 +186,16 @@ export function initAccount({ onOpen, onSignIn, onSignOut, onDelete, onToggleAi,
       message.textContent = text;
       reveal();
     },
-    // '나중에'를 누르거나 Esc로 닫으면 null
-    askKeep(savedAt: SavedAt): Promise<Keep | null> {
-      $('#keep-account-at').textContent = formatTime(savedAt.account);
-      $('#keep-browser-at').textContent = formatTime(savedAt.browser);
+    // savedAt이 있으면 둘 중 하나를 고르고, 없으면 브라우저의 글을 더할지 묻는다. '나중에'를 누르거나 Esc로 닫으면 null
+    askKeep(savedAt: SavedAt | null): Promise<Keep | null> {
+      const copy = KEEP_COPY[savedAt ? 'conflict' : 'add'];
+      $('#keep-title').textContent = copy.title;
+      $('#keep-message').textContent = copy.message;
+      $('#keep-account').textContent = copy.account;
+      $('#keep-browser').textContent = copy.browser;
+      $('#keep-times').hidden = !savedAt;
+      $('#keep-account-at').textContent = formatTime(savedAt?.account);
+      $('#keep-browser-at').textContent = formatTime(savedAt?.browser);
       return new Promise((resolve) => {
         dialog.addEventListener('close', () => {
           const value = dialog.returnValue;

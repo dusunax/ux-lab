@@ -64,7 +64,7 @@ export async function setAiOn(user: SessionUser, on: boolean): Promise<boolean> 
 
 // 저장된 결과가 없는 문장만 골라, AI에 보내기 전에 사용량을 더한다. 사용자를 잠근 채 읽고 써서 동시에 보내도 한도를 넘지 않는다.
 // 이 세션이 쓸 수 있는 사용자가 없으면 null, AI 분석을 켜지 않았으면 'off'
-export async function reserveSentences(user: SessionUser, sentences: string[], version: string): Promise<Reservation | 'off' | null> {
+export async function reserveSentences(user: SessionUser, story: string, sentences: string[], version: string): Promise<Reservation | 'off' | null> {
   const date = koreaDate();
   return write(async (tx) => {
     if (!(await lockUser(tx, user))) return null;
@@ -74,7 +74,7 @@ export async function reserveSentences(user: SessionUser, sentences: string[], v
       { userId: user.id },
     );
     const row = result.records[0];
-    const saved = parseReadings(await loadReadingsJson(tx, storyIdOf(user.id)), version);
+    const saved = parseReadings(await loadReadingsJson(tx, storyIdOf(user.id, story)), version);
     const missing = [...new Set(sentences)].filter((s) => !saved.has(s));
     const quota = takeQuota(row.get('date'), row.get('sentences'), date, missing.length);
     if (quota.granted) {
@@ -89,10 +89,10 @@ export async function reserveSentences(user: SessionUser, sentences: string[], v
 
 // 새로 읽은 결과를 저장한다. 다시 읽어 합치므로 두 탭이 동시에 저장해도 한쪽이 사라지지 않는다.
 // AI가 읽는 동안 껐으면 저장하지 않는다. 저장하지 못해도 분석 결과는 돌려줘야 하므로 던지지 않는다
-export async function saveReadings(user: SessionUser, version: string, fresh: Readings): Promise<void> {
+export async function saveReadings(user: SessionUser, story: string, version: string, fresh: Readings): Promise<void> {
   try {
     await write(async (tx) => {
-      if ((await lockUser(tx, user)) && (await isAiOn(tx, user.id))) await mergeReadings(tx, storyIdOf(user.id), version, fresh);
+      if ((await lockUser(tx, user)) && (await isAiOn(tx, user.id))) await mergeReadings(tx, storyIdOf(user.id, story), version, fresh);
     });
   } catch (error) {
     console.error('AI 분석 결과를 저장하지 못했다.', error);
@@ -100,11 +100,11 @@ export async function saveReadings(user: SessionUser, version: string, fresh: Re
 }
 
 // 이 세션이 쓸 수 있는 사용자가 없으면 null
-export async function loadAiSettings({ id, since }: SessionUser, version: string): Promise<{ on: boolean; usage: AiUsage; saved: string[] } | null> {
+export async function loadAiSettings({ id, since }: SessionUser, story: string, version: string): Promise<{ on: boolean; usage: AiUsage; saved: string[] } | null> {
   const result = await read((tx) => tx.run(
     `${OWN_USER} OPTIONAL MATCH (story:Story {id: $storyId})
      RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used, story.aiReadings AS json`,
-    { userId: id, since, today: koreaDate(), storyId: storyIdOf(id) },
+    { userId: id, since, today: koreaDate(), storyId: storyIdOf(id, story) },
   ));
   const row = result.records[0];
   if (!row) return null;
