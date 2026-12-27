@@ -78,7 +78,8 @@ export function createAnalyzer({
     if (!engine || reading || engine.paused?.() || rest.length === 0) return;
     const sentText = text;
     const all = splitSentences(sentText);
-    let limit: number | undefined = FIRST_SENTENCES;
+    // 짧은 글은 나눠도 첫 결과가 별로 빨라지지 않는다
+    let limit = rest.length > FIRST_SENTENCES * 2 ? FIRST_SENTENCES : undefined;
     try {
       // 도중에 한도에 닿아도 이 글은 끝까지 묻는다. 뒤 묶음에 저장된 결과가 있으면 서버가 돌려준다
       while (rest.length && text === sentText) {

@@ -84,6 +84,14 @@ test('긴 글은 첫 10문장을 먼저, 나머지는 40문장씩 차례로 보�
   analyzer.update('');
 });
 
+test.each([[20, [20]], [21, [10, 11]]])('읽을 문장이 20개를 넘을 때만 첫 묶음을 줄인다: %i개', async (n, sizes) => {
+  const { analyzer, sent } = setup((s) => s.map(() => []));
+  analyzer.update(lines(n));
+  await analyzer.refine();
+  expect(sent.map((s) => s.length)).toEqual(sizes);
+  analyzer.update('');
+});
+
 test('응답에서 빠진 문장은 바로 다시 보내지 않고, 읽기는 끝난 것으로 본다', async () => {
   const { analyzer, sent, last } = setup((s) => s.map((_, i) => (i === 0 ? null : [])));
   analyzer.update(lines(3));
