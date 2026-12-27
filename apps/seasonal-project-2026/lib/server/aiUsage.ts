@@ -6,7 +6,7 @@
 import type { ManagedTransaction } from 'neo4j-driver';
 import type { AiUsage } from '../analysis/types';
 import { loadReadingsJson, mergeReadings, parseReadings, type Readings } from './aiReadings';
-import { journalIdOf } from './journalStore';
+import { storyIdOf } from './storyStore';
 import { read, write } from './neo4j';
 import { lockUser, OWN_USER, type SessionUser } from './userStore';
 
@@ -74,7 +74,7 @@ export async function reserveSentences(user: SessionUser, sentences: string[], v
       { userId: user.id },
     );
     const row = result.records[0];
-    const saved = parseReadings(await loadReadingsJson(tx, journalIdOf(user.id)), version);
+    const saved = parseReadings(await loadReadingsJson(tx, storyIdOf(user.id)), version);
     const missing = [...new Set(sentences)].filter((s) => !saved.has(s));
     const quota = takeQuota(row.get('date'), row.get('sentences'), date, missing.length);
     if (quota.granted) {
@@ -92,7 +92,7 @@ export async function reserveSentences(user: SessionUser, sentences: string[], v
 export async function saveReadings(user: SessionUser, version: string, fresh: Readings): Promise<void> {
   try {
     await write(async (tx) => {
-      if ((await lockUser(tx, user)) && (await isAiOn(tx, user.id))) await mergeReadings(tx, journalIdOf(user.id), version, fresh);
+      if ((await lockUser(tx, user)) && (await isAiOn(tx, user.id))) await mergeReadings(tx, storyIdOf(user.id), version, fresh);
     });
   } catch (error) {
     console.error('AI 분석 결과를 저장하지 못했다.', error);
@@ -102,9 +102,9 @@ export async function saveReadings(user: SessionUser, version: string, fresh: Re
 // 이 세션이 쓸 수 있는 사용자가 없으면 null
 export async function loadAiSettings({ id, since }: SessionUser, version: string): Promise<{ on: boolean; usage: AiUsage; saved: string[] } | null> {
   const result = await read((tx) => tx.run(
-    `${OWN_USER} OPTIONAL MATCH (j:Journal {id: $journalId})
-     RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used, j.aiReadings AS json`,
-    { userId: id, since, today: koreaDate(), journalId: journalIdOf(id) },
+    `${OWN_USER} OPTIONAL MATCH (story:Story {id: $storyId})
+     RETURN u.aiOnAt IS NOT NULL AS isOn, CASE WHEN u.aiDate = $today THEN u.aiSentences ELSE 0 END AS used, story.aiReadings AS json`,
+    { userId: id, since, today: koreaDate(), storyId: storyIdOf(id) },
   ));
   const row = result.records[0];
   if (!row) return null;

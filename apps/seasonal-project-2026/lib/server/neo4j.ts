@@ -37,10 +37,10 @@ function openSession(defaultAccessMode?: 'READ' | 'WRITE') {
 // 유일 제약은 처음 한 번만 만든다. Community 판에서도 되는 단일 속성 제약만 쓴다
 const SCHEMA = [
   'CREATE CONSTRAINT user_id IF NOT EXISTS FOR (u:User) REQUIRE u.id IS UNIQUE',
-  'CREATE CONSTRAINT journal_id IF NOT EXISTS FOR (j:Journal) REQUIRE j.id IS UNIQUE',
+  'CREATE CONSTRAINT story_id IF NOT EXISTS FOR (story:Story) REQUIRE story.id IS UNIQUE',
   'CREATE CONSTRAINT sentence_id IF NOT EXISTS FOR (s:Sentence) REQUIRE s.id IS UNIQUE',
   'CREATE CONSTRAINT entity_key IF NOT EXISTS FOR (e:Entity) REQUIRE e.key IS UNIQUE',
-  // 별자리 id는 브라우저가 만든 값이라, 다른 일지의 id와 겹쳐도 서로 막지 않게 일지 id를 붙인 key로 가린다
+  // 별자리 id는 브라우저가 만든 값이라, 다른 이야기의 id와 겹쳐도 서로 막지 않게 이야기 id를 붙인 key로 가린다
   'CREATE CONSTRAINT constellation_key IF NOT EXISTS FOR (c:Constellation) REQUIRE c.key IS UNIQUE',
   'CREATE CONSTRAINT ai_log_date IF NOT EXISTS FOR (l:AiLog) REQUIRE l.date IS UNIQUE',
 ];

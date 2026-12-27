@@ -136,7 +136,7 @@ export function startApp() {
       commitInput();
       setStarTypes(withStarType(starTypes, id, type));
       markEdited();
-      remote?.saveJournal(input.value, starTypes);
+      remote?.saveStory(input.value, starTypes);
     },
   });
   function setStarTypes(next: StarTypes) {
@@ -230,7 +230,7 @@ export function startApp() {
     store(STORAGE_KEYS.journal, input.value);
     if (lastText !== null && input.value !== lastText && !applyingRemote) markEdited();
     lastText = input.value;
-    remote?.saveJournal(input.value, starTypes);
+    remote?.saveStory(input.value, starTypes);
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -456,7 +456,7 @@ export function startApp() {
       if (hasUnsynced()) {
         // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
         remote.adoptKnown();
-        remote.saveJournal(readStored(STORAGE_KEYS.journal) ?? '', readStarTypes());
+        remote.saveStory(readStored(STORAGE_KEYS.journal) ?? '', readStarTypes());
         const stored = readConstellations();
         remote.saveConstellations(stored.writable ? stored.records : records);
       }
@@ -535,14 +535,14 @@ export function startApp() {
     adoptStored();
     const last = readStored(STORAGE_KEYS.account);
     let action = decideSync({
-      remote: stored.journal && { text: stored.journal.text, starTypes: stored.journal.starTypes, constellations: stored.constellations },
+      remote: stored.story && { text: stored.story.text, starTypes: stored.story.starTypes, constellations: stored.constellations },
       local: localValues(),
       owner: last === null ? 'unknown' : last === stored.account ? 'same' : 'other',
       unsynced: hasUnsynced(),
       changed: changedElsewhere(stored.versions),
     });
     if (action === 'ask') {
-      const keep = await account.askKeep({ account: stored.journal?.updatedAt, browser: readStored(STORAGE_KEYS.edited) });
+      const keep = await account.askKeep({ account: stored.story?.updatedAt, browser: readStored(STORAGE_KEYS.edited) });
       if (!keep) {
         account.notify(ACCOUNT_MESSAGES.undecided);
         return true;
@@ -551,8 +551,8 @@ export function startApp() {
       if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
     }
     if (action === 'pull') {
-      applyValues({ text: stored.journal?.text ?? '', starTypes: stored.journal?.starTypes ?? [], constellations: stored.constellations });
-      store(STORAGE_KEYS.edited, stored.journal?.updatedAt ?? '');
+      applyValues({ text: stored.story?.text ?? '', starTypes: stored.story?.starTypes ?? [], constellations: stored.constellations });
+      store(STORAGE_KEYS.edited, stored.story?.updatedAt ?? '');
     }
     // 브라우저의 별자리를 읽지 못했으면 빈 목록이 계정의 별자리를 덮지 않게, 계정의 것을 이어 쓴다
     else if (!readConstellations().writable) applyValues({ text: input.value, starTypes, constellations: stored.constellations });
@@ -562,7 +562,7 @@ export function startApp() {
     store(STORAGE_KEYS.account, stored.account);
     remote = createRemoteSync({ account: stored.account, versions: stored.versions, onSignedOut: expire, onChanged: () => void reconnect() });
     if (action === 'push') {
-      remote.saveJournal(input.value, starTypes);
+      remote.saveStory(input.value, starTypes);
       remote.saveConstellations(records);
     }
     return true;

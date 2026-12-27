@@ -9,12 +9,14 @@ const SAVE_DELAY_MS = 2000;
 const SAVE_TIMEOUT_MS = 20000;
 const MAX_KNOWN = 50; // 서버는 글과 별자리를 합쳐 100개까지 받는다
 
-export type Versions = Record<'journal' | 'constellations', string>;
+export type Versions = Record<'story' | 'constellations', string>;
+
+const PATHS: Record<keyof Versions, string> = { story: '/api/stories', constellations: '/api/constellations' };
 
 export interface RemoteState {
   account: string | null; // 로그인하지 않았으면 null
   username: string;
-  journal: { text: string; starTypes: StarTypes; updatedAt: string } | null;
+  story: { text: string; starTypes: StarTypes; updatedAt: string } | null;
   constellations: ConstellationRecord[];
   versions: Versions;
 }
@@ -22,16 +24,16 @@ export interface RemoteState {
 // 켜져 있지 않거나 닿지 않으면 null
 export async function fetchRemote(): Promise<RemoteState | null> {
   try {
-    const response = await fetch('/api/journal', { cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) });
+    const response = await fetch('/api/stories', { cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) });
     if (!response.ok) return null;
     const data = await response.json();
     if (!data.enabled) return null;
     return {
       account: data.account ?? null,
       username: data.username ?? '',
-      journal: data.journal ? { ...data.journal, starTypes: parseStarTypes(data.journal.starTypes) ?? [] } : null,
+      story: data.story ? { ...data.story, starTypes: parseStarTypes(data.story.starTypes) ?? [] } : null,
       constellations: Array.isArray(data.constellations) ? data.constellations : [],
-      versions: data.versions ?? { journal: '', constellations: '' },
+      versions: data.versions ?? { story: '', constellations: '' },
     };
   } catch {
     return null;
@@ -88,7 +90,7 @@ type Known = Record<keyof Versions, string[]>;
 function readKnown(): Known | null {
   try {
     const known = JSON.parse(readStored(STORAGE_KEYS.known) ?? 'null');
-    return Array.isArray(known?.journal) && Array.isArray(known?.constellations) ? known : null;
+    return Array.isArray(known?.story) && Array.isArray(known?.constellations) ? known : null;
   } catch {
     return null;
   }
@@ -97,7 +99,7 @@ function readKnown(): Known | null {
 // 이 브라우저가 마지막으로 맞춘 뒤 다른 기기나 탭에서 계정의 글을 바꿨는지. 맞춘 기록이 없으면 바꾼 것으로 본다
 export function changedElsewhere(versions: Versions): boolean {
   const known = readKnown();
-  return !known || !known.journal.includes(versions.journal) || !known.constellations.includes(versions.constellations);
+  return !known || !known.story.includes(versions.story) || !known.constellations.includes(versions.constellations);
 }
 
 export function clearUnsynced() {
@@ -192,7 +194,7 @@ interface SyncOptions {
 }
 
 export function createRemoteSync({ account, versions, onSignedOut, onChanged }: SyncOptions) {
-  let known: Known = { journal: [versions.journal], constellations: [versions.constellations] };
+  let known: Known = { story: [versions.story], constellations: [versions.constellations] };
   const storeKnown = () => store(STORAGE_KEYS.known, JSON.stringify(known));
   storeKnown();
   let text = '';
@@ -202,16 +204,16 @@ export function createRemoteSync({ account, versions, onSignedOut, onChanged }: 
   const requests = new Set<Promise<Response>>();
   const stop = () => {
     stopped = true;
-    journal.cancel();
+    story.cancel();
     constellations.cancel();
   };
   const put = async (part: keyof Versions, body: object) => {
-    const base = part === 'journal' ? known.journal : [...known.constellations, ...known.journal];
+    const base = part === 'story' ? known.story : [...known.constellations, ...known.story];
     const version = newId();
     const [synced, ...sent] = known[part];
     known = { ...known, [part]: [synced, ...sent.slice(2 - MAX_KNOWN), version] };
     storeKnown();
-    const request = fetch(`/api/${part}`, {
+    const request = fetch(PATHS[part], {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ account, base, version, ...body }), // account는 서버가 세션과 비교만 한다
@@ -235,22 +237,22 @@ export function createRemoteSync({ account, versions, onSignedOut, onChanged }: 
     return response;
   };
   const settle = () => {
-    if (journal.saved && constellations.saved) clearUnsynced();
+    if (story.saved && constellations.saved) clearUnsynced();
   };
-  const journal = debounced(() => put('journal', { text, starTypes }), '일지', settle);
+  const story = debounced(() => put('story', { text, starTypes }), '이야기', settle);
   const constellations = debounced(() => put('constellations', { constellations: records }), '별자리', settle);
   window.addEventListener('pagehide', () => {
     if (stopped) return;
-    journal.sendNow();
+    story.sendNow();
     constellations.sendNow();
   });
   return {
-    saveJournal(next: string, nextTypes: StarTypes) {
+    saveStory(next: string, nextTypes: StarTypes) {
       if (stopped) return;
       storeKnown(); // 다른 탭이 저장했어도, 이 글이 바탕으로 삼은 버전을 남긴다
       text = next;
       starTypes = nextTypes;
-      journal.schedule();
+      story.schedule();
     },
     saveConstellations(next: readonly ConstellationRecord[]) {
       if (stopped) return;
@@ -263,7 +265,7 @@ export function createRemoteSync({ account, versions, onSignedOut, onChanged }: 
       known = readKnown() ?? known;
     },
     async flush(): Promise<boolean> {
-      const saved = await Promise.all([journal.flush(), constellations.flush()]);
+      const saved = await Promise.all([story.flush(), constellations.flush()]);
       return saved.every(Boolean);
     },
     stop,

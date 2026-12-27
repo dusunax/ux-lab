@@ -1,4 +1,4 @@
-// AI가 읽은 문장의 결과(서버 전용). Journal의 aiReadings에 { version, readings: { 문장: 결과 } } 모양의 JSON으로 둔다.
+// AI가 읽은 문장의 결과(서버 전용). Story의 aiReadings에 { version, readings: { 문장: 결과 } } 모양의 JSON으로 둔다.
 // 저장하는 함수는 사용자를 잠근 트랜잭션(lockUser) 안에서 부른다.
 import type { ManagedTransaction } from 'neo4j-driver';
 import { normalizeMentions, splitSentences } from '../analysis/graph';
@@ -33,20 +33,20 @@ export function pruneReadings(json: string, sentences: string[]): string {
   return JSON.stringify({ version, readings: Object.fromEntries(readings.filter(([sentence]) => kept.has(sentence))) });
 }
 
-export async function loadReadingsJson(tx: ManagedTransaction, journalId: string): Promise<string | null> {
-  const result = await tx.run('MATCH (j:Journal {id: $journalId}) RETURN j.aiReadings AS json', { journalId });
+export async function loadReadingsJson(tx: ManagedTransaction, storyId: string): Promise<string | null> {
+  const result = await tx.run('MATCH (story:Story {id: $storyId}) RETURN story.aiReadings AS json', { storyId });
   return result.records[0]?.get('json') ?? null;
 }
 
 // 새로 읽은 결과를 합친다. AI가 읽는 동안 글에서 지운 문장이 다시 남지 않게, 지금 저장된 글에 있는 문장만 둔다
-export async function mergeReadings(tx: ManagedTransaction, journalId: string, version: string, fresh: Readings): Promise<void> {
-  const result = await tx.run('MATCH (j:Journal {id: $journalId}) RETURN j.text AS text', { journalId });
-  const stored = parseReadings(await loadReadingsJson(tx, journalId), version);
+export async function mergeReadings(tx: ManagedTransaction, storyId: string, version: string, fresh: Readings): Promise<void> {
+  const result = await tx.run('MATCH (story:Story {id: $storyId}) RETURN story.text AS text', { storyId });
+  const stored = parseReadings(await loadReadingsJson(tx, storyId), version);
   const json = packReadings(version, new Map([...stored, ...fresh]));
-  await storeReadingsJson(tx, journalId, pruneReadings(json, splitSentences(result.records[0]?.get('text') ?? '')));
+  await storeReadingsJson(tx, storyId, pruneReadings(json, splitSentences(result.records[0]?.get('text') ?? '')));
 }
 
 // 일지가 아직 없으면 저장하지 않는다
-export async function storeReadingsJson(tx: ManagedTransaction, journalId: string, json: string): Promise<void> {
-  await tx.run('MATCH (j:Journal {id: $journalId}) SET j.aiReadings = $json', { journalId, json });
+export async function storeReadingsJson(tx: ManagedTransaction, storyId: string, json: string): Promise<void> {
+  await tx.run('MATCH (story:Story {id: $storyId}) SET story.aiReadings = $json', { storyId, json });
 }

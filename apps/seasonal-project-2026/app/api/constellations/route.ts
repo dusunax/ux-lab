@@ -1,7 +1,7 @@
 // 별자리 저장 API. 별자리는 통째로 바꿔 쓴다(구성원은 이름 지을 때 고정한 값).
 import { NextResponse } from 'next/server';
 import { accountsEnabled, authorizeWrite, SIGN_IN_REQUIRED } from '../../../lib/server/auth';
-import { saveConstellations } from '../../../lib/server/journalStore';
+import { saveConstellations } from '../../../lib/server/storyStore';
 import { parseConstellations, parseSaveVersion } from '../../../lib/server/validate';
 
 export const dynamic = 'force-dynamic';
