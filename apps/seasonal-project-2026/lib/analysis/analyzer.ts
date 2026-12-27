@@ -2,7 +2,7 @@
 //
 // - 깊은 엔진 결과는 문장 문자열을 키로 캐시한다. 바뀐 문장만 한 묶음씩 차례로 보내고, 결과가 올 때까지 빠른 엔진 결과로 채운다.
 // - 깊은 엔진이 실패하면 빠른 엔진 결과를 그대로 둔다(그래프가 비지 않는다).
-import { canSend, contextBefore, takeBatch } from './batch';
+import { canSend, contextAfter, contextBefore, FIRST_SENTENCES, takeBatch } from './batch';
 import { buildGraph, normalizeMentions, splitSentences } from './graph';
 import type { AnalyzeStatus, Engine, Graph, Mention, MentionType } from './types';
 
@@ -78,14 +78,18 @@ export function createAnalyzer({
     if (!engine || reading || engine.paused?.() || rest.length === 0) return;
     const sentText = text;
     const all = splitSentences(sentText);
+    // 짧은 글은 나눠도 첫 결과가 별로 빨라지지 않는다
+    let limit = rest.length > FIRST_SENTENCES * 2 ? FIRST_SENTENCES : undefined;
     try {
       // 도중에 한도에 닿아도 이 글은 끝까지 묻는다. 뒤 묶음에 저장된 결과가 있으면 서버가 돌려준다
       while (rest.length && text === sentText) {
-        const batch = takeBatch(rest);
+        const batch = takeBatch(rest, limit);
+        const after = limit ? contextAfter(all, batch) : [];
+        limit = undefined;
         reading = new Set(batch);
         emit();
         rest = rest.slice(batch.length);
-        const raw = await engine.analyze(batch, contextBefore(all, all.indexOf(batch[0])));
+        const raw = await engine.analyze(batch, contextBefore(all, all.indexOf(batch[0])), after);
         if (deep !== engine) break; // 기다리는 동안 껐다
         const rows: unknown[] = Array.isArray(raw) ? raw : [];
         // AI가 읽지 않은 문장은 null로 온다. 규칙 결과를 그대로 둔다

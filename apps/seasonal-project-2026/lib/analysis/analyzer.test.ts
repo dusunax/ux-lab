@@ -73,14 +73,22 @@ function setup(analyze: (sentences: string[]) => unknown, paused?: () => boolean
 }
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `문장 ${i}.`).join('\n');
 
-test('긴 글은 40문장씩 차례로 보내고, 올 때마다 반영한다', async () => {
+test('긴 글은 첫 10문장을 먼저, 나머지는 40문장씩 차례로 보내고, 올 때마다 반영한다', async () => {
   const { analyzer, sent, seen, last } = setup((s) => s.map(() => []));
   analyzer.update(lines(90));
   expect(last().done).toBe(false);
   await analyzer.refine();
-  expect(sent.map((s) => s.length)).toEqual([40, 40, 10]);
-  expect([...new Set(seen.map((s) => s.refined))]).toEqual([0, 40, 80, 90]);
+  expect(sent.map((s) => s.length)).toEqual([10, 40, 40]);
+  expect([...new Set(seen.map((s) => s.refined))]).toEqual([0, 10, 50, 90]);
   expect(last()).toMatchObject({ pending: false, done: true });
+  analyzer.update('');
+});
+
+test.each([[20, [20]], [21, [10, 11]]])('읽을 문장이 20개를 넘을 때만 첫 묶음을 줄인다: %i개', async (n, sizes) => {
+  const { analyzer, sent } = setup((s) => s.map(() => []));
+  analyzer.update(lines(n));
+  await analyzer.refine();
+  expect(sent.map((s) => s.length)).toEqual(sizes);
   analyzer.update('');
 });
 
@@ -107,7 +115,7 @@ test('한도에 닿으면 그 차례만 마치고, 다음 입력부터 보내지
   const { analyzer, sent, last } = setup((s) => { paused = true; return s.map(() => null); }, () => paused);
   analyzer.update(lines(50));
   await analyzer.refine();
-  expect(sent.map((s) => s.length)).toEqual([40, 10]); // 뒤 묶음에 저장된 결과가 있을 수 있다
+  expect(sent.map((s) => s.length)).toEqual([10, 40]); // 뒤 묶음에 저장된 결과가 있을 수 있다
   analyzer.update(lines(51));
   expect(last().done).toBe(true);
   await analyzer.refine();
@@ -211,9 +219,26 @@ test('묶음마다 바로 앞 세 문장을 참고용으로 함께 보낸다', a
   });
   analyzer.update(lines(50));
   await analyzer.refine();
-  expect(contexts).toEqual([[], ['문장 37.', '문장 38.', '문장 39.']]);
+  expect(contexts).toEqual([[], ['문장 7.', '문장 8.', '문장 9.']]);
   analyzer.update(lines(50).replace('문장 20.', '고친 문장.')); // 이미 읽은 문장도 참고로는 보낸다
   await analyzer.refine();
   expect(contexts[2]).toEqual(['문장 17.', '문장 18.', '문장 19.']);
+  analyzer.update('');
+});
+
+test('첫 묶음을 줄였을 때만 뒤 문장을 참고용으로 함께 보낸다', async () => {
+  const after: (string[] | undefined)[] = [];
+  const analyzer = createAnalyzer({
+    fast: { id: 'fast', name: '규칙', analyze: (sentences) => sentences.map(() => []) },
+    deep: { id: 'llm', name: 'AI', analyze: (sentences, _, next) => { after.push(next); return sentences.map(() => []); } },
+    idleMs: 60_000,
+    onResult: () => {},
+  });
+  analyzer.update(lines(50));
+  await analyzer.refine();
+  expect(after).toEqual([lines(40).split('\n').slice(10), []]);
+  analyzer.update(lines(50).replace('문장 20.', '고친 문장.'));
+  await analyzer.refine();
+  expect(after[2]).toEqual([]);
   analyzer.update('');
 });

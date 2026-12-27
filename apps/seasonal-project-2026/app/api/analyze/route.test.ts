@@ -17,12 +17,24 @@ it('저장된 결과가 있는 문장은 다시 읽지 않고 앞 문장으로 �
   const response = await post({ sentences: ['다', '라'], context: ['가', '나'] });
   expect(await response.json()).toEqual({ mentions: [[], []] });
   expect(reserveSentences).toHaveBeenCalledWith(expect.anything(), ['다', '라'], 'v'); // 참고 문장은 한도에 세지 않는다
-  expect(analyzeWithLlm).toHaveBeenCalledWith(['라'], ['가', '나', '다']);
+  expect(analyzeWithLlm).toHaveBeenCalledWith(['라'], ['가', '나', '다'], []);
+});
+
+it('읽을 문장 뒤에 이어지는 문장도 한도에 세지 않고 참고로 보낸다', async () => {
+  vi.mocked(reserveSentences).mockResolvedValue({ saved: new Map([['나', []]]), toRead: ['가'], limited: false } as never);
+  vi.mocked(analyzeWithLlm).mockResolvedValue({ mentions: [[]], tokens: 1 });
+  const response = await post({ sentences: ['가', '나'], after: ['다'] });
+  expect(await response.json()).toEqual({ mentions: [[], []] });
+  expect(reserveSentences).toHaveBeenCalledWith(expect.anything(), ['가', '나'], 'v');
+  expect(analyzeWithLlm).toHaveBeenCalledWith(['가'], [], ['나', '다']);
 });
 
 it('참고 문장이 너무 많거나 길면 한도를 쓰지 않고 거절한다', async () => {
   for (const context of [['1', '2', '3', '4'], ['가'.repeat(501)], '가', [1]]) {
     expect((await post({ sentences: ['라'], context })).status).toBe(400);
+  }
+  for (const after of [Array(40).fill('1'), ['가'.repeat(501)], ['가'.repeat(500), '나'.repeat(500)], '가', [1]]) {
+    expect((await post({ sentences: ['라'], after })).status).toBe(400);
   }
   expect(reserveSentences).not.toHaveBeenCalled();
 });
