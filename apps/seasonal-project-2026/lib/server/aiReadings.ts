@@ -46,7 +46,7 @@ export async function mergeReadings(tx: ManagedTransaction, storyId: string, ver
   await storeReadingsJson(tx, storyId, pruneReadings(json, splitSentences(result.records[0]?.get('text') ?? '')));
 }
 
-// 일지가 아직 없으면 저장하지 않는다
+// 이야기가 아직 없으면 저장하지 않는다
 export async function storeReadingsJson(tx: ManagedTransaction, storyId: string, json: string): Promise<void> {
   await tx.run('MATCH (story:Story {id: $storyId}) SET story.aiReadings = $json', { storyId, json });
 }

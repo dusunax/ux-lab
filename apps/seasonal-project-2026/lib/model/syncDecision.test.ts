@@ -43,8 +43,8 @@ describe('decideSync', () => {
     const local = snap('여행', star('여행자리', '여행', ['여행']));
     expect(decideSync({ remote: snap('여행'), local, owner: 'unknown', unsynced, changed: false })).toBe('ask');
   });
-  // 계정에서 모두 지우면 일지는 빈 글로 남는다
-  test('계정의 일지가 빈 글이면 비어 있는 계정으로 본다', () => {
+  // 계정에서 모두 지우면 이야기는 빈 글로 남는다
+  test('계정의 이야기가 빈 글이면 비어 있는 계정으로 본다', () => {
     expect(decideSync({ remote: EMPTY, local: snap('여행'), owner: 'unknown', unsynced: false, changed: false })).toBe('push');
   });
   test('같은 계정을 다른 기기에서 모두 지웠으면 빈 글을 불러온다', () => {
