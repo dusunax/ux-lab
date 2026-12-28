@@ -10,6 +10,7 @@ import { SAMPLE } from './sample';
 import { createConstellation } from './sky/constellation';
 import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
+import { initGuide } from './ui/guide';
 import { initJournalMarks } from './ui/journalMarks';
 import { initSentenceHover } from './ui/sentenceHover';
 import { initCleanupNotice } from './ui/cleanupNotice';
@@ -116,6 +117,15 @@ export function startApp() {
   const charCount = $('#char-count');
   let latest: Graph = { nodes: [], edges: [], sentences: [] };
   const ambient = createAmbient();
+  const guide = initGuide({
+    sound: ambient,
+    turnOnSound: () => setSound(true),
+    onWrite: startWriting,
+    onReopen() {
+      clist.close();
+      pick(null);
+    },
+  });
   // 그래프가 바뀌면 같은 별을 다시 고르므로, 고른 별이 바뀔 때만 울린다
   let soundedId: string | null = null;
   let primed = false;
@@ -124,7 +134,10 @@ export function startApp() {
     onSelect: (node, neighborIds) => {
       renderDetail(node, neighborIds);
       cnames.showFor(node);
-      if (node && node.id !== soundedId) ambient.star(node.type, node.label);
+      if (node && node.id !== soundedId) {
+        ambient.star(node.type, node.label);
+        guide.did('pick');
+      }
       soundedId = node?.id ?? null;
     },
   });
@@ -138,11 +151,15 @@ export function startApp() {
     onChange: (next) => {
       const json = JSON.stringify(next);
       if (lastRecords !== null && json !== lastRecords && !applyingRemote) markEdited();
+      // next는 늘 같은 배열이라 records와 견줄 수 없다
+      const before: ConstellationRecord[] = JSON.parse(lastRecords ?? '[]');
+      const named = lastRecords !== null && !applyingRemote && next.some((c) => !before.some((b) => b.id === c.id && b.name === c.name));
       lastRecords = json;
       records = next;
       constellation.setConstellations(next);
       clist.setConstellations(next);
       remote?.saveConstellations(next);
+      if (named) guide.did('name');
     },
   });
   const renderDetail = createDetail({
@@ -167,7 +184,9 @@ export function startApp() {
       // 저장된 글을 처음 불러올 때가 아니라, 쓰는 동안 새로 뜬 별만 울린다
       if (primed) {
         const before = new Set(latest.nodes.map((n) => n.id));
-        ambient.arrive(graph.nodes.filter((n) => !before.has(n.id)));
+        const arrived = graph.nodes.filter((n) => !before.has(n.id));
+        ambient.arrive(arrived);
+        if (arrived.length) guide.did('write');
       }
       latest = graph;
       constellation.update(graph, status.forming);
@@ -218,6 +237,7 @@ export function startApp() {
     if (!gone.length) return;
     const edit = { before: before.text, after: input.value, count: gone.length };
     cnames.removeMany(gone);
+    guide.close(); // 알림과 같은 자리에 뜬다
     cleanupNotice.add(gone.map((record) => ({
       record, edit, sentences: [...was.get(record.anchor)!.sentences].map((i) => before.graph.sentences[i]),
     })));
@@ -307,10 +327,11 @@ export function startApp() {
   // 손잡이를 끌어 내리면 닫히기 전부터 밤하늘이 보인다
   $('#drawer-handle').addEventListener('pointerdown', () => { if (drawer.isOpen) settleSky(); });
   // 빈 하늘 문구를 누르면 일지에 바로 쓰게 한다(모바일은 서랍부터 연다)
-  $('.empty-text').addEventListener('click', () => {
+  function startWriting() {
     drawer.open();
     input.focus();
-  });
+  }
+  $('.empty-text').addEventListener('click', startWriting);
 
   initPanelPlace($('#panel'), $('#paper-body'), $<HTMLDialogElement>('#panel-pop'), $('#panel-btn'));
   const targetInput = $<HTMLInputElement>('#year-input');
@@ -330,12 +351,13 @@ export function startApp() {
     const target = event.target as Element;
     if (target.matches('.legend, .sky-tools')) pick(null);
   });
-  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
+  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별 → 길잡이
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen || storyMenu.isOpen) return;
     if (drawer.isOpen) drawer.close();
     else if (clist.isOpen) clist.close();
-    else pick(null);
+    else if (soundedId) pick(null);
+    else if (guide.isOpen) guide.close();
   });
   initFullscreen($('.sky-wrap'), $('#fullscreen'));
   const soundButton = $('#sound');
@@ -761,7 +783,8 @@ export function startApp() {
     }, $('#story-btn'), () => void runStory(removeStory)),
   });
 
-  void connectAccount();
+  // 계정의 글이 있으면 처음 온 사람이 아니므로, 불러온 뒤에 안내한다
+  void connectAccount().then(() => guide.start(Boolean(input.value)));
 
   // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로, 계정을 삭제하면 removeAccount가 /?deleted로 보낸다
   const query = new URLSearchParams(window.location.search);
