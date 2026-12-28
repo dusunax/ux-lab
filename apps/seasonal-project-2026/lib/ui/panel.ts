@@ -16,9 +16,12 @@ interface PanelParts {
   cover: HTMLElement;
   // 덮개가 열려야 조작할 수 있는 것들(스위치, 관측 이름표)
   controls: (HTMLButtonElement | HTMLInputElement)[];
+  onKey: (keyed: boolean) => void;
+  onCover: (open: boolean) => void;
+  onStuck: () => void;
 }
 
-export function initPanel({ box, lock, hook, cover, controls }: PanelParts) {
+export function initPanel({ box, lock, hook, cover, controls, onKey, onCover, onStuck }: PanelParts) {
   let keyed = false;
   let open = false;
 
@@ -36,20 +39,24 @@ export function initPanel({ box, lock, hook, cover, controls }: PanelParts) {
   function toggleKey() {
     if (open) {
       nudge(cover);
+      onStuck();
       return;
     }
     keyed = !keyed;
     render();
+    onKey(keyed);
   }
 
   // 열쇠 없이 덮개를 들면 자물쇠가 흔들린다
   function toggleCover() {
     if (!keyed) {
       nudge(lock);
+      onStuck();
       return;
     }
     open = !open;
     render();
+    onCover(open);
   }
 
   lock.addEventListener('click', toggleKey);
