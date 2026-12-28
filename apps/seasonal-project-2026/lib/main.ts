@@ -327,7 +327,9 @@ export function startApp() {
   // 손잡이를 끌어 내리면 닫히기 전부터 밤하늘이 보인다
   $('#drawer-handle').addEventListener('pointerdown', () => { if (drawer.isOpen) settleSky(); });
   // 빈 하늘 문구를 누르면 일지에 바로 쓰게 한다(모바일은 서랍부터 연다)
-  function startWriting() {
+  async function startWriting() {
+    // 전체 화면에는 일지가 보이지 않는다
+    if (document.fullscreenElement) await document.exitFullscreen();
     drawer.open();
     input.focus();
   }
@@ -783,8 +785,12 @@ export function startApp() {
     }, $('#story-btn'), () => void runStory(removeStory)),
   });
 
-  // 계정의 글이 있으면 처음 온 사람이 아니므로, 불러온 뒤에 안내한다
-  void connectAccount().then(() => guide.start(Boolean(input.value)));
+  // 비어 있던 브라우저에 계정의 글이 들어왔으면 처음 온 사람이 아니다
+  const hadText = Boolean(input.value);
+  void connectAccount().then(() => {
+    if (!hadText && input.value) guide.close();
+    else guide.start(hadText);
+  });
 
   // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로, 계정을 삭제하면 removeAccount가 /?deleted로 보낸다
   const query = new URLSearchParams(window.location.search);

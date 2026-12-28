@@ -528,10 +528,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .guide-steps circle.on { fill: var(--accent); filter: drop-shadow(0 0 5px var(--accent)); }
 .guide-steps line { stroke: var(--accent); stroke-width: 1.2; opacity: 0; transition: opacity 0.8s; }
 .guide-steps line.on { opacity: 0.7; }
-/* 좁은 하늘에서는 상세 패널이 아래쪽을 쓰므로 길잡이가 위로 비켜 서고, 패널은 그만큼 덜 높아진다 */
+/* 좁은 하늘에서는 별을 누르는 단계부터 위로 비켜, 가운데 별과 아래쪽 상세 패널을 가리지 않는다. 패널은 그만큼 덜 높아진다 */
 @container sky (max-width: 700px) {
   .guide:not(.intro) { --guide-top: 7.5rem; }
-  .sky-wrap:has(.detail:not([hidden])) .guide:not(.intro) { top: var(--guide-top); bottom: auto; }
+  #guide:not(.intro, [data-page='2']) { top: var(--guide-top); bottom: auto; }
   .sky-wrap:has(.guide:not(.intro):not([hidden])) .detail { max-height: max(11rem, calc(100% - 23rem)); }
 }
 #guide-btn[aria-expanded='true'] { color: var(--accent); border-color: rgba(240, 214, 143, 0.5); }
