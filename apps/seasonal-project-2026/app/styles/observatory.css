@@ -27,6 +27,9 @@
 
 * { box-sizing: border-box; }
 
+/* 휴대폰 브라우저가 누른 자리에 까는 네모난 파란색을 끈다 */
+html { -webkit-tap-highlight-color: transparent; }
+
 body {
   margin: 0;
   /* 한국어는 어절 단위로 줄을 바꾼다. 너무 긴 말만 어절 안에서 끊는다 */
@@ -249,6 +252,8 @@ button {
 }
 
 button:hover { background: rgba(240, 214, 143, 0.24); }
+/* 유리 덮개는 필터를 걸면 입체가 납작해져서 뺀다 */
+button:active:not(.glass-cover) { filter: brightness(1.4); }
 button:focus-visible { outline: 2px solid var(--time); outline-offset: 2px; }
 button.ghost { background: transparent; border-color: rgba(228, 217, 200, 0.18); color: var(--ink-soft); }
 button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); }
