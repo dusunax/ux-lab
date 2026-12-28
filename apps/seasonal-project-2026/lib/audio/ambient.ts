@@ -4,7 +4,8 @@
 // - 반짝임: 몇 초에 한 번 높은 종소리가 멀리서 울린다.
 // - 별 소리: 별을 고르거나 새 별이 뜨면 그 별의 종류에 맞는 음이 하나 울린다.
 //   같은 별은 언제나 같은 음이다(이름으로 음을 정한다).
-// 모든 음은 D장조 5음계(레 미 파# 라 시) 안에서만 골라, 언제 겹쳐도 어울린다.
+// - 효과음: 열쇠를 꽂고 돌리거나 스위치를 젖히거나 유리 덮개를 여닫거나 글자를 칠 때 짧은 잡음과 낮은 울림으로 딸깍거린다.
+// 효과음을 뺀 모든 음은 D장조 5음계(레 미 파# 라 시) 안에서만 골라, 언제 겹쳐도 어울린다.
 import type { MentionType } from '../analysis/types';
 
 const SCALE = [0, 2, 4, 7, 9]; // D를 0으로 둔 반음 거리
@@ -27,6 +28,12 @@ const ARRIVAL_GAIN = 2;
 const STREAK_RESET_MS = 5000;
 const STREAK_PEAK = 1.8; // 가장 커졌을 때, 첫 음 대비
 const STREAK_STEPS = 6; // 몇 번째 음에서 가장 커지는가
+// 키를 누르고 있거나 입력 이벤트가 겹쳐 와도 소리가 뭉치지 않게 한다
+const TYPE_GAP_MS = 45;
+// 화면에서 열쇠가 다 돌아가는 때와 맞춘다
+const KEY_TURN_S = 0.42;
+// 화면에서 유리 덮개가 패널에 닿아 보이는 때와 맞춘다
+const COVER_SHUT_S = 0.45;
 
 // 두 화음을 오간다: Dsus2(레·라·미) ↔ Bm7 느낌(시·파#·레). 반음 거리, ROOT 기준
 const CHORDS = [
@@ -65,6 +72,16 @@ function makeReverb(ctx: AudioContext): ConvolverNode {
   return convolver;
 }
 
+// 마지막으로 통과한 때부터 gapMs가 지나야 다시 통과시킨다
+export function createGate(gapMs: number) {
+  let last = -Infinity;
+  return (now: number) => {
+    if (now - last < gapMs) return false;
+    last = now;
+    return true;
+  };
+}
+
 export interface Ambient {
   readonly supported: boolean;
   readonly on: boolean;
@@ -73,6 +90,16 @@ export interface Ambient {
   star(type: MentionType, label: string): void;
   // 새로 뜬 별들을 차례로 울린다
   arrive(stars: { type: MentionType; label: string }[]): void;
+  // 글자를 칠 때
+  type(): void;
+  // 열쇠를 꽂아 돌리거나(true), 되돌려 뺄 때(false)
+  key(inserted: boolean): void;
+  // 스위치를 올리거나(true) 내릴 때(false)
+  flip(up: boolean): void;
+  // 유리 덮개를 열거나(true) 닫을 때(false)
+  cover(open: boolean): void;
+  // 잠겨 있어 움직이지 않을 때
+  stuck(): void;
 }
 
 export function createAmbient(): Ambient {
@@ -89,6 +116,8 @@ export function createAmbient(): Ambient {
   let suspendTimer: ReturnType<typeof setTimeout> | undefined;
   let streak = 0;
   let lastArrival = 0;
+  let noise: AudioBuffer;
+  const typeGate = createGate(TYPE_GAP_MS);
 
   function lfo(target: AudioParam, rate: number, depth: number) {
     const osc = ctx!.createOscillator();
@@ -160,11 +189,13 @@ export function createAmbient(): Ambient {
     wet = ctx.createGain();
     wet.gain.value = 0.9;
     wet.connect(makeReverb(ctx)).connect(master);
+    noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
+    noise.getChannelData(0).forEach((_, i, data) => { data[i] = Math.random() * 2 - 1; });
     buildPad();
   }
 
   // 음 하나: 빠르게 올라갔다 천천히 사라진다. bell이면 맑은 배음을 더한다
-  function note(freq: number, { wave, attack, decay, gain, bell }: (typeof VOICES)[MentionType], when = 0) {
+  function note(freq: number, { wave, attack, decay, gain, bell }: Omit<(typeof VOICES)[MentionType], 'octave'>, when = 0) {
     if (!ctx || !on) return;
     const t = ctx.currentTime + when;
     const env = ctx.createGain();
@@ -184,6 +215,37 @@ export function createAmbient(): Ambient {
       osc.start(t);
       osc.stop(t + attack + decay + 0.1);
     });
+  }
+
+  // 딸깍: 잡음의 한 음역만 남겨 아주 짧게 낸다. body를 주면 그 높이의 낮은 울림을 더한다
+  function click(freq: number, gain: number, decay: number, { when = 0, body }: { when?: number; body?: number } = {}) {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime + when;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(gain, t);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    env.connect(dry);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq;
+    filter.Q.value = 1.2;
+    filter.connect(env);
+    const source = ctx.createBufferSource();
+    source.buffer = noise;
+    source.connect(filter);
+    source.start(t);
+    source.stop(t + decay);
+    if (!body) return;
+    const osc = ctx.createOscillator();
+    osc.frequency.value = body;
+    osc.connect(env);
+    osc.start(t);
+    osc.stop(t + decay);
+  }
+
+  // 쇠나 유리의 맑은 울림: 서로 어긋난 높은 음을 겹친다. 높은 음일수록 작고 짧다
+  function ring(freqs: number[], gain: number, decay: number, when: number) {
+    freqs.forEach((freq, i) => note(freq, { wave: 'sine', attack: 0.002, decay: decay / (1 + i * 0.3), gain: gain / (i + 1) }, when));
   }
 
   function twinkle() {
@@ -263,6 +325,42 @@ export function createAmbient(): Ambient {
         streak += 1;
         note(starFreq(type, label), { ...VOICES[type], gain: VOICES[type].gain * ARRIVAL_GAIN * swell }, i * ARRIVAL_GAP_S);
       });
+    },
+    type() {
+      if (!on || !typeGate(performance.now())) return;
+      // 청축처럼 날카롭게 걸린 뒤 바닥을 치고, 손을 떼면 작게 되돌아온다. 글자마다 조금씩 다르게 울린다
+      const vary = 0.9 + Math.random() * 0.2;
+      click(5200 * vary, 0.6, 0.014);
+      click(2300 * vary, 0.55, 0.035, { when: 0.014, body: 230 * vary });
+      ring([3300 * vary, 5100 * vary], 0.02, 0.07, 0.014);
+      click(4300 * vary, 0.22, 0.012, { when: 0.075 });
+    },
+    key(inserted) {
+      // 꽂을 때는 열쇠 이가 핀을 스치는 소리가 먼저 난다
+      if (inserted) [0.03, 0.08, 0.12, 0.17].forEach((when, i) => click(3600 + i * 350, 0.26, 0.03, { when }));
+      const turn = inserted ? KEY_TURN_S : 0.09;
+      click(2400, 0.34, 0.04, { when: turn - 0.09 });
+      click(900, 0.6, 0.12, { when: turn, body: 120 });
+      if (inserted) return;
+      // 뺀 열쇠를 쇠 패널에 내려놓으면 두 번 튕기고 멎는다
+      [0.18, 0.26, 0.31].forEach((when, i) => {
+        const level = 0.5 ** i;
+        click(5600, 0.25 * level, 0.02, { when });
+        ring([2780, 4430, 6910, 9150].map((freq) => freq * (1 + i * 0.03)), 0.06 * level, 0.5 - i * 0.12, when);
+      });
+    },
+    flip(up) {
+      click(up ? 2600 : 2000, 0.4, 0.03);
+      click(up ? 1300 : 1000, 0.45, 0.07, { when: 0.035, body: up ? 210 : 160 });
+    },
+    cover(open) {
+      // 열 때는 걸쇠가 풀리며 유리가 가볍게 울리고, 닫을 때는 다 내려온 뒤 부딪힌다
+      const when = open ? 0.02 : COVER_SHUT_S;
+      click(open ? 2200 : 1100, open ? 0.3 : 0.5, open ? 0.04 : 0.09, { when, body: open ? undefined : 140 });
+      ring([2350, 3920, 6150], open ? 0.03 : 0.05, 0.35, when);
+    },
+    stuck() {
+      [0, 0.09].forEach((when, i) => click(650, 0.6 - i * 0.2, 0.06, { when, body: 95 }));
     },
   };
 }

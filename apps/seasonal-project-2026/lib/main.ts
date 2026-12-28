@@ -343,9 +343,26 @@ export function startApp() {
     hook: $('#panel-hook'),
     cover: $('#panel-cover'),
     controls: [...document.querySelectorAll<HTMLButtonElement>('#panel .toggle-switch'), targetInput],
+    onKey: ambient.key,
+    onCover: ambient.cover,
+    onStuck: ambient.stuck,
   });
-  bindSwitch($('#redlight'), (on) => document.body.classList.toggle('red-light', on));
-  bindSwitch($('#labels'), (on) => sky.classList.toggle('hide-labels', !on));
+  // 한글 조합이 끝날 때는 글자가 그대로여도 입력 이벤트가 온다
+  [input, targetInput].forEach((field) => {
+    let before = '';
+    field.addEventListener('input', () => {
+      if (field.value !== before) ambient.type();
+      before = field.value;
+    });
+  });
+  bindSwitch($('#redlight'), (on) => {
+    document.body.classList.toggle('red-light', on);
+    ambient.flip(on);
+  });
+  bindSwitch($('#labels'), (on) => {
+    sky.classList.toggle('hide-labels', !on);
+    ambient.flip(on);
+  });
 
   $('#detail-close').addEventListener('click', () => pick(null));
   // 범례·버튼 줄의 틈을 눌러도 선택을 푼다. 모바일에서는 범례 줄이 위쪽 하늘을 덮는다
