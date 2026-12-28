@@ -38,6 +38,20 @@ export default function Observatory() {
                 <h1 id="title">밤하늘 이어보기</h1>
                 <p className="hint">같은 문장에 나온 말끼리 선으로 이어져요.<br /><code>#태그</code>로 별을 직접 띄울 수 있어요.</p>
               </header>
+              {/* 로그인했을 때만 보인다(lib/ui/stories.ts) */}
+              <div id="story-bar" className="story-bar" hidden>
+                <button id="story-btn" type="button" className="story-btn" popoverTarget="story-menu" aria-describedby="story-btn-hint">
+                  <span id="story-title"></span>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+                </button>
+                <span id="story-btn-hint" className="sr-only">이야기 목록 열기</span>
+                <div id="story-menu" className="story-menu" popover="auto" role="dialog" aria-label="이야기">
+                  <ul id="story-list"></ul>
+                  <button id="story-new" type="button">새 이야기</button>
+                  <button id="story-rename" type="button">제목 바꾸기</button>
+                  <button id="story-delete" type="button">이야기 삭제</button>
+                </div>
+              </div>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
               <div className="journal" role="group" aria-label="올해 회고" tabIndex={-1}>
                 {/* 되돌린 글의 배경색(lib/ui/journalMarks.ts) */}
@@ -67,18 +81,29 @@ export default function Observatory() {
                   </div>
                 </form>
               </dialog>
+              <dialog id="story-dialog" className="confirm" aria-labelledby="story-dialog-title">
+                <form method="dialog">
+                  <h2 id="story-dialog-title"></h2>
+                  <input id="story-title-input" type="text" className="story-title-input" aria-label="제목" aria-describedby="story-title-hint" pattern=".*\S.*" required autoComplete="off" spellCheck={false} />
+                  <p id="story-title-hint">10자까지 쓸 수 있어요. 밤하늘 가운데에도 보여요.</p>
+                  <div className="confirm-actions">
+                    <button type="button" value="cancel" className="ghost" id="story-dialog-cancel">취소</button>
+                    <button id="story-dialog-ok" value="ok"></button>
+                  </div>
+                </form>
+              </dialog>
               <dialog id="keep-dialog" className="confirm" aria-labelledby="keep-title" aria-describedby="keep-message keep-times">
                 <form method="dialog">
-                  <h2 id="keep-title">어느 글을 남길까요?</h2>
-                  <p id="keep-message">계정과 이 브라우저에 서로 다른 글이 있어요. 고르지 않은 글은 되돌릴 수 없어요. &lsquo;나중에&rsquo;를 누르면 둘 다 그대로 남아요.</p>
+                  <h2 id="keep-title"></h2>
+                  <p id="keep-message"></p>
                   <dl id="keep-times" className="keep-times">
                     <div><dt>계정의 글</dt><dd id="keep-account-at"></dd></div>
                     <div><dt>이 브라우저의 글</dt><dd id="keep-browser-at"></dd></div>
                   </dl>
                   <div className="confirm-actions">
                     <button value="later" className="ghost" autoFocus>나중에</button>
-                    <button value="account">계정의 글</button>
-                    <button value="browser">이 브라우저의 글</button>
+                    <button id="keep-account" value="account"></button>
+                    <button id="keep-browser" value="browser"></button>
                   </div>
                 </form>
               </dialog>
@@ -132,7 +157,7 @@ export default function Observatory() {
                   <label className="year-counter">
                     <span className="plate">관측</span>
                     <span className="counter-window">
-                      <input id="year-input" type="text" maxLength={10} autoComplete="off" spellCheck={false} defaultValue="2026" aria-label="밤하늘 가운데 글자" />
+                      <input id="year-input" type="text" maxLength={10} autoComplete="off" spellCheck={false} defaultValue="2026" aria-label="이야기 제목, 밤하늘 가운데 글자" />
                     </span>
                     <span className="engrave counter-hint" aria-hidden="true">TARGET</span>
                   </label>

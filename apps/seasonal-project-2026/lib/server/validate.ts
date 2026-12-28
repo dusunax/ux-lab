@@ -13,6 +13,11 @@ export function validText(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_TEXT;
 }
 
+// 사용자 id와 이어 붙여 저장소 id로 쓰므로, 구분에 쓰는 글자(:, #, /)는 받지 않는다
+export function validStoryKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+}
+
 const shortString = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max;
 

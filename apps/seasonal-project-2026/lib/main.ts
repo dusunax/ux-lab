@@ -17,22 +17,29 @@ import { createConfirm, type ConfirmCopy } from './ui/confirm';
 import { restoreText } from './model/restoreText';
 import { type ConstellationRecord, lostByEdit, readConstellations } from './model/constellations';
 import {
-  changedElsewhere, clearUnsynced, createRemoteSync, deleteAccount, fetchRemote, hasUnsynced, markEdited, markUnsynced, saveUsername,
+  changedElsewhere, clearUnsynced, createRemoteSync, createStory, deleteAccount, deleteStory, fetchRemote, hasUnsynced, markEdited,
+  markUnsynced, rememberCreated, type RemoteState, saveUsername,
 } from './model/remoteStore';
 import { readStarTypes, type StarTypes, withStarType, writeStarTypes } from './model/starTypes';
+import { DEFAULT_TITLE, titleForAdded } from './model/storyTitle';
 import { decideSync, type Snapshot } from './model/syncDecision';
+import { newId } from './model/user';
 import { initConstellationList } from './ui/constellationList';
 import { initConstellationNames } from './ui/constellationNames';
 import { createDetail } from './ui/detail';
 import { initDrawer, initFullscreen, initPanelPlace, initResizeHandle } from './ui/layout';
 import { bindSwitch, initPanel } from './ui/panel';
 import { createStats } from './ui/stats';
-import { initTargetLabel } from './ui/targetLabel';
+import { initStories } from './ui/stories';
+import { initTargetLabel, storedTitle } from './ui/targetLabel';
 
 const MAX_CHARS = 10000; // textarea의 maxLength와 같다
 const DEBOUNCE_MS = 260;
 const CLEANUP_DELAY_MS = 500; // 입력이 멈춘 뒤 별자리를 지우기까지
 const SIGN_OUT_TIMEOUT_MS = 10000;
+type SignedIn = RemoteState & { account: string };
+
+const FIRST_STORY = '2026'; // 이야기를 여러 개 두기 전에 저장한 글의 id
 
 const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
   sample: { title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.', '지금 글은 되돌릴 수 없어요.'], ok: '교체' },
@@ -47,6 +54,15 @@ const ACCOUNT_MESSAGES = {
   loadFailed: '계정의 글을 불러오지 못해 저장을 멈췄어요. 새로고침하면 다시 저장해요.',
   aiFailed: 'AI 분석 설정을 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   renameFailed: '이름을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  storyKept: '저장하지 못해 이야기를 바꾸지 않았어요. 잠시 뒤 다시 눌러 주세요.',
+  storyLoadFailed: '이야기를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  storyGone: '다른 곳에서 삭제한 이야기예요.',
+  storyAdded: '이 브라우저의 글을 새 이야기로 추가했어요. 다른 이야기는 일지 위의 제목을 누르면 볼 수 있어요.',
+  storyFull: '이야기를 더 만들 수 없어요. 안 쓰는 이야기를 삭제하고 다시 해 주세요.',
+  storyCreateFailed: '이야기를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  storyDeleteFailed: '이야기를 삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+  addFailed: '이 브라우저의 글을 계정에 저장하지 못했어요. 글은 이 브라우저에 남아 있어요. 새로고침하면 다시 저장해요.',
+  addFull: '이야기를 더 만들 수 없어 이 브라우저의 글을 계정에 저장하지 않아요. 글은 이 브라우저에 남아 있어요. 글을 복사해 두고 모두 지운 뒤 새로고침하면 이야기 목록을 볼 수 있어요.',
   signOutFailed: '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   deleting: '계정을 삭제하는 중이에요.',
   deleted: '계정을 삭제했어요.',
@@ -136,9 +152,10 @@ export function startApp() {
       commitInput();
       setStarTypes(withStarType(starTypes, id, type));
       markEdited();
-      remote?.saveStory(input.value, starTypes);
+      saveText();
     },
   });
+  const saveText = () => remote?.saveStory({ title: label.title, text: input.value, starTypes });
   function setStarTypes(next: StarTypes) {
     starTypes = next;
     writeStarTypes(next);
@@ -225,12 +242,14 @@ export function startApp() {
 
   function refresh() {
     if (leaving) return;
+    // 멈췄던 탭에서는 이야기가 바뀐 것을 storage 이벤트보다 먼저 만날 수 있다. 이 글은 원래 이야기에만 올린다
+    if (remote && readStored(STORAGE_KEYS.story) !== storyId) return void saveText();
     renderCount();
     analyzer.update(input.value);
     store(STORAGE_KEYS.journal, input.value);
     if (lastText !== null && input.value !== lastText && !applyingRemote) markEdited();
     lastText = input.value;
-    remote?.saveStory(input.value, starTypes);
+    saveText();
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -302,7 +321,6 @@ export function startApp() {
     cover: $('#panel-cover'),
     controls: [...document.querySelectorAll<HTMLButtonElement>('#panel .toggle-switch'), targetInput],
   });
-  initTargetLabel(targetInput, sky);
   bindSwitch($('#redlight'), (on) => document.body.classList.toggle('red-light', on));
   bindSwitch($('#labels'), (on) => sky.classList.toggle('hide-labels', !on));
 
@@ -314,7 +332,7 @@ export function startApp() {
   });
   // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen) return;
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen || storyMenu.isOpen) return;
     if (drawer.isOpen) drawer.close();
     else if (clist.isOpen) clist.close();
     else pick(null);
@@ -327,38 +345,51 @@ export function startApp() {
     soundButton.setAttribute('aria-pressed', String(ambient.on));
   });
 
+  const label = initTargetLabel(targetInput, sky, (title) => {
+    storyMenu.rename(title);
+    markEdited();
+    saveText();
+  });
+
   input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
   analyzer.setTypes(starTypes);
   refresh();
   primed = true;
 
   let accountId: string | null = null; // 이 화면이 알고 있는 계정
+  let storyId = readStored(STORAGE_KEYS.story) ?? FIRST_STORY; // 이 화면에 열린 이야기
   let aiStatus: AiStatus = {};
   let aiChecks = 0;
   function applyAi(status: AiStatus) {
     aiStatus = status;
     const on = Boolean(status.enabled && status.on);
-    if (on !== analyzer.hasDeep) analyzer.setDeep(on ? createLlmEngine(refreshAi, status.saved) : null);
+    if (on !== analyzer.hasDeep) analyzer.setDeep(on ? createLlmEngine(storyId, refreshAi, status.saved) : null);
     account.showAi(status);
   }
   // 확인하지 못했으면 앞서 알던 설정을 그대로 두고 false를 돌려준다
   async function refreshAi(): Promise<boolean> {
     aiChecks += 1;
     const check = aiChecks;
-    const status = await loadAiStatus();
+    const status = await loadAiStatus(storyId);
     if (check !== aiChecks) return true; // 더 늦게 물은 답을 쓴다
     if (status) applyAi(status);
     return Boolean(status);
   }
+  // 저장을 멈춘다. 이야기를 바꾸면 저장하지 않은 글을 잃으므로 목록도 감춘다
+  function detach() {
+    remote?.stop();
+    remote = null;
+    storyMenu.hide();
+  }
   // 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었다
   const expire = () => {
-    remote = null;
+    detach();
     account.show('signed-out');
     account.notify(ACCOUNT_MESSAGES.expired);
   };
   // 다른 기기나 탭에서 계정의 글을 바꿨다. 덮지 않고, 처음 열 때처럼 무엇을 남길지 다시 정한다
   const reconnect = async () => {
-    remote = null;
+    detach();
     if (!(await connectAccount())) account.notify(ACCOUNT_MESSAGES.loadFailed);
   };
   const account = initAccount({
@@ -372,14 +403,7 @@ export function startApp() {
       }
     },
     async onSignOut() {
-      const layout = $('.layout');
-      layout.inert = true; // 저장을 마치는 동안 글과 별자리를 바꾸지 못하게 한다
-      let notice: string | null = null;
-      try {
-        notice = await leave();
-      } finally {
-        layout.inert = false;
-      }
+      const notice = await locked(leave);
       if (notice) account.notify(notice);
     },
     onDelete() {
@@ -387,7 +411,7 @@ export function startApp() {
       confirmThen({
         title: '계정을 삭제할까요?',
         lines: [
-          '계정에 저장된 글과 별자리, 이름이 모두 사라져요.',
+          '계정에 저장된 모든 이야기와 별자리, 이름이 사라져요.',
           synced ? '이 브라우저의 글도 함께 지워지고, 되돌릴 수 없어요.' : '되돌릴 수 없어요. 이 브라우저의 글은 남아요.',
         ],
         ok: '계정 삭제',
@@ -395,17 +419,13 @@ export function startApp() {
     },
     async onToggleAi(on) {
       const result = accountId ? await saveAiOn(accountId, on) : 'signed-out';
-      if (result === 'signed-out') {
-        remote?.stop();
-        return expire();
-      }
+      if (result === 'signed-out') return expire();
       if (result === 'failed') account.notify(ACCOUNT_MESSAGES.aiFailed);
       if (!(await refreshAi())) applyAi({ ...aiStatus, on: result === 'saved' ? on : !on });
     },
     async onRename(username) {
       const result = accountId ? await saveUsername(accountId, username) : 'signed-out';
       if (result === 'signed-out') {
-        remote?.stop();
         expire();
         return null;
       }
@@ -422,11 +442,9 @@ export function startApp() {
     if (result !== 'deleted') {
       layout.inert = false;
       if (result === 'failed') return account.notify(ACCOUNT_MESSAGES.deleteFailed);
-      remote?.stop();
       return expire();
     }
-    remote?.stop();
-    remote = null;
+    detach();
     // 서버는 삭제한 계정의 쿠키를 받지 않으므로, 쿠키를 지우지 못해도 로그인은 이미 풀렸다
     await signOutWithin();
     if (synced) forgetAccount();
@@ -443,8 +461,32 @@ export function startApp() {
   function forgetAccount() {
     leaving = true;
     // 다른 탭은 계정 표시가 지워지는 것을 보고 새로고침하므로 맨 뒤에 지운다
-    [STORAGE_KEYS.journal, STORAGE_KEYS.starTypes, STORAGE_KEYS.constellations, STORAGE_KEYS.unsynced, STORAGE_KEYS.known, STORAGE_KEYS.edited, STORAGE_KEYS.account]
+    [STORAGE_KEYS.journal, STORAGE_KEYS.starTypes, STORAGE_KEYS.constellations, STORAGE_KEYS.target, STORAGE_KEYS.story, STORAGE_KEYS.unsynced, STORAGE_KEYS.known, STORAGE_KEYS.edited, STORAGE_KEYS.account]
       .forEach(removeStored);
+  }
+
+  // 저장을 마치는 동안 글과 별자리를 바꾸지 못하게 한다
+  async function locked<T>(work: () => Promise<T>): Promise<T> {
+    const layout = $('.layout');
+    layout.inert = true;
+    try {
+      return await work();
+    } finally {
+      layout.inert = false;
+    }
+  }
+
+  // 이 이야기에서 바뀐 값을 모두 올린다. 마지막 값까지 저장됐으면 true
+  async function saveAll(): Promise<boolean> {
+    if (!remote) return false;
+    if (hasUnsynced()) {
+      // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
+      remote.adoptKnown();
+      remote.saveStory({ title: storedTitle(), text: readStored(STORAGE_KEYS.journal) ?? '', starTypes: readStarTypes() });
+      const stored = readConstellations();
+      remote.saveConstellations(stored.writable ? stored.records : records);
+    }
+    return (await remote.flush()) && !hasUnsynced();
   }
 
   // 저장을 마친 뒤에만 로그아웃하고, 로그아웃이 확인된 뒤에만 브라우저의 글을 지운다. 알릴 말이 있으면 돌려준다
@@ -453,22 +495,14 @@ export function startApp() {
     holdCleanup(); // 저장을 마치는 동안 별자리를 바꾸지 않는다
     const synced = Boolean(remote);
     if (remote) {
-      if (hasUnsynced()) {
-        // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
-        remote.adoptKnown();
-        remote.saveStory(readStored(STORAGE_KEYS.journal) ?? '', readStarTypes());
-        const stored = readConstellations();
-        remote.saveConstellations(stored.writable ? stored.records : records);
-      }
-      const saved = await remote.flush();
+      const saved = await saveAll();
       if (!remote) return null; // 저장하다가 로그인이 풀린 것을 알았다. 안내는 이미 떴다
-      if (!saved || hasUnsynced()) return ACCOUNT_MESSAGES.saveFailed;
+      if (!saved) return ACCOUNT_MESSAGES.saveFailed;
     }
     if (!(await signOutWithin())) return ACCOUNT_MESSAGES.signOutFailed;
     const after = await fetchRemote();
     if (!after || after.account) return ACCOUNT_MESSAGES.signOutFailed;
-    remote?.stop();
-    remote = null;
+    detach();
     account.show('signed-out');
     if (!synced) return null; // 계정에 저장하지 않던 글이라 브라우저에 남긴다
     if (hasUnsynced()) return ACCOUNT_MESSAGES.keptUnsaved; // 로그아웃하는 동안 다른 탭에서 글을 바꿨다
@@ -479,6 +513,14 @@ export function startApp() {
 
   // 다른 탭에서 로그인하거나 로그아웃하면 새로고침해 같은 상태로 맞춘다
   window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEYS.story && event.oldValue && event.newValue) {
+      // 다른 탭에서 이야기를 바꿨다. 쓰던 글은 브라우저에 적지 않고 원래 이야기에만 올린다(새로고침할 때 바로 보낸다)
+      if (timer !== undefined) saveText();
+      clearTimeout(timer);
+      leaving = true;
+      window.location.reload();
+      return;
+    }
     if (event.key !== STORAGE_KEYS.account) return;
     remote?.stop();
     if (event.newValue === null) {
@@ -493,7 +535,7 @@ export function startApp() {
   });
 
   // 계정이나 다른 탭의 값을 이 화면에 옮긴다
-  function applyValues({ text, starTypes: types, constellations }: Snapshot) {
+  function applyValues({ title, text, starTypes: types, constellations }: Snapshot) {
     primed = false; // 불러온 별은 새로 뜬 별처럼 울리지 않는다
     applyingRemote = true;
     // 앞 글에서 지운 별자리를 이 글에 되살리지 않는다
@@ -501,6 +543,7 @@ export function startApp() {
     settled = null;
     cleanupNotice.clear();
     journalMarks.hide();
+    label.set(title);
     input.value = text.slice(0, MAX_CHARS);
     setStarTypes(types);
     refresh();
@@ -511,20 +554,47 @@ export function startApp() {
     primed = true;
   }
 
-  const localValues = (): Snapshot => ({ text: input.value, starTypes, constellations: records });
+  const localValues = (): Snapshot => ({ title: label.title, text: input.value, starTypes, constellations: records });
 
   // 다른 탭이 그사이 저장한 값이 있으면 이 화면에 옮긴다. 낡은 값을 보고 정하지 않게 한다
   function adoptStored() {
     commitInput();
     const text = readStored(STORAGE_KEYS.journal) ?? input.value;
     const { records: constellations, writable } = readConstellations();
-    const stored = { text, starTypes: readStarTypes(), constellations: writable ? constellations : records };
+    const stored = { title: storedTitle(), text, starTypes: readStarTypes(), constellations: writable ? constellations : records };
     if (JSON.stringify(stored) !== JSON.stringify(localValues())) applyValues(stored);
+  }
+
+  // 이 화면과 브라우저의 글을 계정의 한 이야기에 잇는다. 글을 옮기는 것과 한 번에 끝나, 글과 이야기가 어긋난 채 남지 않는다
+  function attach({ account: owner, stories, versions }: Pick<SignedIn, 'account' | 'stories' | 'versions'>, id: string) {
+    if (id !== storyId) {
+      storyId = id;
+      analyzer.setDeep(null);
+      void refreshAi(); // 분석 요청에 이 이야기의 id를 싣게 한다
+    }
+    store(STORAGE_KEYS.story, id);
+    store(STORAGE_KEYS.account, owner);
+    storyMenu.show(stories, id);
+    storyMenu.rename(label.title);
+    remote = createRemoteSync({ account: owner, story: id, versions, onSignedOut: expire, onChanged: () => void reconnect() });
+  }
+
+  // 계정의 이야기를 열어 화면의 글을 바꾼다. 앞 이야기의 저장은 이미 끝나 있어야 한다
+  function openStory(stored: SignedIn, story: NonNullable<RemoteState['story']>) {
+    detach();
+    pick(null);
+    if (story.id !== storyId) analyzer.setDeep(null); // 같은 문장이라도 결과는 이야기마다 따로 읽고 저장한다
+    store(STORAGE_KEYS.story, story.id);
+    applyValues({ ...story, constellations: stored.constellations });
+    store(STORAGE_KEYS.edited, story.updatedAt);
+    clearUnsynced();
+    attach(stored, story.id);
   }
 
   // 계정의 글을 불러오지 못했으면 false
   async function connectAccount(): Promise<boolean> {
-    const stored = await fetchRemote();
+    const wanted = readStored(STORAGE_KEYS.story) ?? (readStored(STORAGE_KEYS.account) ? FIRST_STORY : null);
+    const stored = await fetchRemote(wanted);
     if (!stored) return false;
     if (!stored.account) {
       account.show('signed-out');
@@ -534,39 +604,150 @@ export function startApp() {
     account.show('signed-in', stored.username);
     adoptStored();
     const last = readStored(STORAGE_KEYS.account);
+    const { story } = stored;
+    const found = story?.id === wanted;
+    // 새로 만든 id는 겹치지 않으므로, 계정에 있으면 이 브라우저가 만들고 응답을 받지 못한 이야기다
+    const own = last === stored.account || (found && wanted !== FIRST_STORY);
     let action = decideSync({
-      remote: stored.story && { text: stored.story.text, starTypes: stored.story.starTypes, constellations: stored.constellations },
+      remote: story && { ...story, constellations: stored.constellations },
       local: localValues(),
-      owner: last === null ? 'unknown' : last === stored.account ? 'same' : 'other',
+      owner: own ? 'same' : last === null ? 'unknown' : 'other',
       unsynced: hasUnsynced(),
       changed: changedElsewhere(stored.versions),
+      deleted: own && !found,
     });
-    if (action === 'ask') {
-      const keep = await account.askKeep({ account: stored.story?.updatedAt, browser: readStored(STORAGE_KEYS.edited) });
+    if (action === 'ask' || action === 'ask-add') {
+      const keep = await account.askKeep(action === 'ask' ? { account: story?.updatedAt, browser: readStored(STORAGE_KEYS.edited) } : null);
       if (!keep) {
         account.notify(ACCOUNT_MESSAGES.undecided);
         return true;
       }
-      action = keep === 'account' ? 'pull' : 'push';
-      if (action === 'push') adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
+      if (keep === 'browser') {
+        adoptStored(); // 묻는 동안 다른 탭에서 이어 쓴 글까지 올린다
+        action = action === 'ask' ? 'push' : 'add';
+      } else if (story) {
+        action = 'pull';
+      } else {
+        applyValues({ title: DEFAULT_TITLE, text: '', starTypes: [], constellations: [] });
+        action = 'add';
+      }
     }
+    if (action === 'add') {
+      await addStory(stored as SignedIn);
+      return true;
+    }
+    if (!story) return true;
     if (action === 'pull') {
-      applyValues({ text: stored.story?.text ?? '', starTypes: stored.story?.starTypes ?? [], constellations: stored.constellations });
-      store(STORAGE_KEYS.edited, stored.story?.updatedAt ?? '');
+      openStory(stored as SignedIn, story);
+      return true;
     }
     // 브라우저의 별자리를 읽지 못했으면 빈 목록이 계정의 별자리를 덮지 않게, 계정의 것을 이어 쓴다
-    else if (!readConstellations().writable) applyValues({ text: input.value, starTypes, constellations: stored.constellations });
+    if (!readConstellations().writable) applyValues({ ...localValues(), constellations: stored.constellations });
+    if (action === 'none' || (!own && label.title === DEFAULT_TITLE)) label.set(story.title);
     // 올리다가 탭을 닫아도 다음에 열 때 다시 올리도록, 계정을 적기 전에 표시한다
     if (action === 'push') markUnsynced();
     else clearUnsynced();
-    store(STORAGE_KEYS.account, stored.account);
-    remote = createRemoteSync({ account: stored.account, versions: stored.versions, onSignedOut: expire, onChanged: () => void reconnect() });
+    attach(stored as SignedIn, story.id);
     if (action === 'push') {
-      remote.saveStory(input.value, starTypes);
-      remote.saveConstellations(records);
+      saveText();
+      remote!.saveConstellations(records);
     }
     return true;
   }
+
+  // 브라우저의 글로 새 이야기를 만든다
+  async function addStory(stored: SignedIn): Promise<void> {
+    const id = newId();
+    const version = newId();
+    label.set(titleForAdded(label.title, stored.stories.length));
+    const values = localValues();
+    markUnsynced();
+    store(STORAGE_KEYS.story, id);
+    rememberCreated(version);
+    const result = await createStory(stored.account, id, version, values);
+    if (result === 'signed-out') return expire();
+    if (result !== 'ok') return account.notify(result === 'refused' ? ACCOUNT_MESSAGES.addFull : ACCOUNT_MESSAGES.addFailed);
+    if (JSON.stringify(localValues()) === JSON.stringify(values)) clearUnsynced();
+    attach({ ...stored, stories: [{ id, title: values.title }, ...stored.stories], versions: { story: version, constellations: version } }, id);
+    if (hasUnsynced()) { // 만드는 동안 이어 쓴 글
+      saveText();
+      remote!.saveConstellations(records);
+    }
+    if (stored.stories.length) account.notify(ACCOUNT_MESSAGES.storyAdded);
+  }
+
+  // 지금 이야기를 모두 저장한 뒤에만 다른 이야기를 연다. 알릴 말이 있으면 돌려준다
+  async function switchStory(id: string): Promise<string | null> {
+    commitInput();
+    holdCleanup();
+    const saved = await saveAll();
+    if (!remote) return null; // 저장하다가 알게 된 일은 이미 안내했다
+    if (!saved) return ACCOUNT_MESSAGES.storyKept;
+    const stored = await fetchRemote(id);
+    if (!stored) return ACCOUNT_MESSAGES.storyLoadFailed;
+    if (stored.account !== accountId || !stored.account) {
+      expire();
+      return null;
+    }
+    if (stored.story?.id !== id) {
+      storyMenu.show(stored.stories, storyId);
+      return ACCOUNT_MESSAGES.storyGone;
+    }
+    openStory(stored as SignedIn, stored.story);
+    return null;
+  }
+
+  async function newStory(title: string): Promise<string | null> {
+    commitInput();
+    holdCleanup();
+    const saved = await saveAll();
+    if (!remote || !accountId) return null;
+    if (!saved) return ACCOUNT_MESSAGES.storyKept;
+    const id = newId();
+    const result = await createStory(accountId, id, newId(), { title, text: '', starTypes: [], constellations: [] });
+    if (result === 'signed-out') {
+      expire();
+      return null;
+    }
+    if (result !== 'ok') return result === 'refused' ? ACCOUNT_MESSAGES.storyFull : ACCOUNT_MESSAGES.storyCreateFailed;
+    return switchStory(id);
+  }
+
+  async function removeStory(): Promise<string | null> {
+    const current = remote;
+    if (!current || !accountId) return null;
+    commitInput();
+    holdCleanup();
+    await current.flush(); // 보내던 저장이 삭제한 뒤에 닿아 다른 곳에서 삭제한 것으로 보이지 않게 한다
+    if (remote !== current) return null;
+    const result = await deleteStory(accountId, storyId);
+    if (result === 'signed-out') {
+      expire();
+      return null;
+    }
+    if (result !== 'ok') return ACCOUNT_MESSAGES.storyDeleteFailed;
+    detach();
+    clearUnsynced();
+    return (await connectAccount()) ? null : ACCOUNT_MESSAGES.loadFailed;
+  }
+
+  async function runStory(work: () => Promise<string | null>) {
+    const notice = await locked(work);
+    waitForQuiet();
+    storyMenu.focus();
+    if (notice) account.notify(notice);
+  }
+  const storyMenu = initStories({
+    onPick: (id) => void runStory(() => switchStory(id)),
+    onCreate: (title) => void runStory(() => newStory(title)),
+    onRename: (title) => label.rename(title),
+    onDelete: (title) => confirmThen({
+      title: '이야기를 삭제할까요?',
+      lines: [`'${title}'의 글과 별자리가 모두 사라져요.`, '삭제한 이야기는 되돌릴 수 없어요.'],
+      ok: '삭제',
+    }, $('#story-btn'), () => void runStory(removeStory)),
+  });
+
   void connectAccount();
 
   // 로그인을 취소했거나 실패하면 next-auth가 /?error=…로, 계정을 삭제하면 removeAccount가 /?deleted로 보낸다

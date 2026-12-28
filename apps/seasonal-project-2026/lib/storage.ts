@@ -3,7 +3,8 @@
 
 export const STORAGE_KEYS = {
   journal: 'year-constellation-2026',
-  target: 'year-constellation-2026:year',
+  target: 'year-constellation-2026:year', // 이야기 제목
+  story: 'year-constellation-2026:story', // 이 브라우저의 글이 계정의 어느 이야기인지
   paperWidth: 'year-constellation-2026:paper-width',
   constellations: 'year-constellation-2026:constellations',
   starTypes: 'year-constellation-2026:star-types', // 직접 고른 별 종류
