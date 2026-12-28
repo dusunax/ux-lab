@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/">밤하늘로 돌아가기</a>
         <h1>개인정보처리방침</h1>
-        <p className="privacy-date">2026년 12월 27일부터 적용돼요.</p>
+        <p className="privacy-date">2026년 12월 28일부터 적용돼요.</p>
 
         <h2>로그인하지 않았을 때</h2>
         <p>글과 밤하늘 가운데 글자, 직접 고른 별 종류, 별자리는 지금 쓰는 브라우저에만 저장돼요.</p>
