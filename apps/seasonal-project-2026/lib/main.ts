@@ -340,10 +340,23 @@ export function startApp() {
   initFullscreen($('.sky-wrap'), $('#fullscreen'));
   const soundButton = $('#sound');
   soundButton.hidden = !ambient.supported;
-  soundButton.addEventListener('click', () => {
-    ambient.setOn(!ambient.on);
+  function setSound(on: boolean) {
+    ambient.setOn(on);
     soundButton.setAttribute('aria-pressed', String(ambient.on));
-  });
+    if (ambient.on) store(STORAGE_KEYS.sound, 'on');
+    else removeStored(STORAGE_KEYS.sound);
+  }
+  soundButton.addEventListener('click', () => setSound(!ambient.on));
+  if (ambient.supported && readStored(STORAGE_KEYS.sound) === 'on') {
+    // 브라우저는 사용자가 누르기 전의 소리를 막으므로, 처음 누를 때 이어서 켠다
+    const resume = (event: Event) => {
+      if (navigator.userActivation?.hasBeenActive === false) return;
+      ['pointerup', 'keydown'].forEach((type) => removeEventListener(type, resume, true));
+      // 소리 버튼을 누른 것이면 그 버튼이 켜고 끈다
+      if (!soundButton.contains(event.target as Node)) setSound(true);
+    };
+    ['pointerup', 'keydown'].forEach((type) => addEventListener(type, resume, true));
+  }
 
   const label = initTargetLabel(targetInput, sky, (title) => {
     storyMenu.rename(title);
