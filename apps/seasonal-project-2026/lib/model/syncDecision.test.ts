@@ -15,6 +15,11 @@ describe('decideSync', () => {
     const local = { ...snap('여행'), title: '여름' };
     expect(decideSync({ remote: snap('여행'), local, owner: 'same', unsynced: true, changed: false })).toBe('push');
   });
+  test('제목만 다르면 못 올린 표시가 없어도 올리고, 다른 기기에서 바꿨으면 불러온다', () => {
+    const local = { ...snap('여행'), title: '여름' };
+    expect(decideSync({ remote: snap('여행'), local, owner: 'same', unsynced: false, changed: false })).toBe('push');
+    expect(decideSync({ remote: snap('여행'), local, owner: 'same', unsynced: false, changed: true })).toBe('pull');
+  });
   test('처음 로그인한 브라우저의 글이 계정과 같으면 제목이 달라도 다시 추가하지 않는다', () => {
     const remote = { ...snap('여행'), title: '여름' };
     expect(decideSync({ remote, local: snap('여행'), owner: 'unknown', unsynced: true, changed: false })).toBe('none');

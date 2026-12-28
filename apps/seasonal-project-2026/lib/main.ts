@@ -62,7 +62,7 @@ const ACCOUNT_MESSAGES = {
   storyCreateFailed: '이야기를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   storyDeleteFailed: '이야기를 삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   addFailed: '이 브라우저의 글을 계정에 저장하지 못했어요. 글은 이 브라우저에 남아 있어요. 새로고침하면 다시 저장해요.',
-  addFull: '이야기를 더 만들 수 없어 이 브라우저의 글을 계정에 저장하지 않아요. 글은 이 브라우저에 남아 있어요.',
+  addFull: '이야기를 더 만들 수 없어 이 브라우저의 글을 계정에 저장하지 않아요. 글은 이 브라우저에 남아 있어요. 글을 복사해 두고 모두 지운 뒤 새로고침하면 이야기 목록을 볼 수 있어요.',
   signOutFailed: '로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
   deleting: '계정을 삭제하는 중이에요.',
   deleted: '계정을 삭제했어요.',
@@ -242,6 +242,8 @@ export function startApp() {
 
   function refresh() {
     if (leaving) return;
+    // 멈췄던 탭에서는 이야기가 바뀐 것을 storage 이벤트보다 먼저 만날 수 있다. 이 글은 원래 이야기에만 올린다
+    if (remote && readStored(STORAGE_KEYS.story) !== storyId) return void saveText();
     renderCount();
     analyzer.update(input.value);
     store(STORAGE_KEYS.journal, input.value);
@@ -591,7 +593,7 @@ export function startApp() {
 
   // 계정의 글을 불러오지 못했으면 false
   async function connectAccount(): Promise<boolean> {
-    const wanted = readStored(STORAGE_KEYS.story) ?? FIRST_STORY;
+    const wanted = readStored(STORAGE_KEYS.story) ?? (readStored(STORAGE_KEYS.account) ? FIRST_STORY : null);
     const stored = await fetchRemote(wanted);
     if (!stored) return false;
     if (!stored.account) {

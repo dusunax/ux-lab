@@ -38,7 +38,8 @@ export function decideSync({ remote, local, owner, unsynced, changed, deleted = 
   const sameStory = owner === 'same' && !deleted;
   if (isSame(remote, local) && (!sameStory || remote.title === local.title)) return 'none';
   if (sameStory) {
-    if (!unsynced) return 'pull';
+    // 전에는 제목을 브라우저에만 두어, 못 올린 표시 없이 제목만 다를 수 있다
+    if (!unsynced) return isSame(remote, local) && !changed ? 'push' : 'pull';
     return changed ? 'ask' : 'push';
   }
   if (isEmpty(local) || (deleted && !unsynced)) return 'pull';
