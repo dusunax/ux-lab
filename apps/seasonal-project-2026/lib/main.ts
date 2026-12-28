@@ -350,10 +350,8 @@ export function startApp() {
   // 한글 조합이 끝날 때는 글자가 그대로여도 입력 이벤트가 온다
   [input, targetInput].forEach((field) => {
     let before = '';
-    field.addEventListener('input', () => {
-      if (field.value !== before) ambient.type();
-      before = field.value;
-    });
+    field.addEventListener('beforeinput', () => { before = field.value; });
+    field.addEventListener('input', () => { if (field.value !== before) ambient.type(); });
   });
   bindSwitch($('#redlight'), (on) => {
     document.body.classList.toggle('red-light', on);
