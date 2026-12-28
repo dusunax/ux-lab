@@ -261,7 +261,38 @@ export default function Observatory() {
               <button id="panel-btn" type="button" className="sky-btn panel-btn" aria-label="조종 패널" aria-haspopup="dialog">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12M2 11h12" /><circle cx="10.5" cy="5" r="2" /><circle cx="5.5" cy="11" r="2" /></svg>
               </button>
+              <button id="guide-btn" type="button" className="sky-btn" aria-label="길잡이" aria-expanded="false" aria-controls="guide">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5.6a3 3 0 1 1 4.6 2.6c-1 .6-1.6 1.1-1.6 2.1M8 13.2v.1" /></svg>
+              </button>
             </div>
+            <section id="guide" className="guide" aria-label="길잡이" hidden>
+              <button id="guide-close" type="button" className="guide-close" aria-label="길잡이 닫기">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+              </button>
+              <div className="guide-link" aria-hidden="true">
+                <p><span className="t-person">친구</span>와 <span className="t-place">바다</span>에서 <span className="t-emotion">행복했다</span>.</p>
+                <svg viewBox="0 0 240 90">
+                  <path d="M48 58L122 22L194 66Z" pathLength={1} />
+                  <circle className="t-person" cx="48" cy="58" r="5" /><circle className="t-place" cx="122" cy="22" r="5" /><circle className="t-emotion" cx="194" cy="66" r="5" />
+                </svg>
+              </div>
+              <svg className="guide-sound" viewBox="0 0 240 60" aria-hidden="true">
+                <path d="M96 24v12M108 16v28M120 8v44M132 16v28M144 24v12" />
+              </svg>
+              <svg className="guide-steps" viewBox="0 0 240 44" aria-hidden="true">
+                <line data-at="2" x1="40" y1="32" x2="120" y2="10" /><line data-at="3" x1="120" y1="10" x2="200" y2="30" />
+                <circle data-at="1" cx="40" cy="32" r="5" /><circle data-at="2" cx="120" cy="10" r="5" /><circle data-at="3" cx="200" cy="30" r="5" />
+              </svg>
+              <div aria-live="polite" aria-atomic="true">
+                <p id="guide-step" className="guide-step"></p>
+                <h2 id="guide-title"></h2>
+                <p id="guide-text" className="guide-text"></p>
+              </div>
+              <div className="guide-actions">
+                <button id="guide-alt" type="button" className="ghost"></button>
+                <button id="guide-next" type="button"></button>
+              </div>
+            </section>
             <dialog id="panel-pop" className="panel-pop" aria-label="조종 패널"></dialog>
             <section id="clist" className="clist" aria-labelledby="clist-title" hidden>
               <header>

@@ -13,6 +13,8 @@ export const STORAGE_KEYS = {
   known: 'year-constellation-2026:known', // 이 브라우저의 글이 바탕으로 삼은 계정의 버전
   edited: 'year-constellation-2026:edited', // 글이나 별자리를 마지막으로 바꾼 때
   account: 'year-constellation-2026:account', // 이 브라우저의 글을 마지막으로 동기화한 계정 id
+  sound: 'year-constellation-2026:sound', // 배경음을 켜 두었으면 'on'
+  guide: 'year-constellation-2026:guide', // 처음 안내: 'open'은 보는 중, 'done'은 마쳤거나 닫음
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

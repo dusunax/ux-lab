@@ -475,8 +475,66 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .clist:not([hidden]) ~ #cleanup-notice { display: none; }
 /* 밤하늘이 좁아 오른쪽 상세 패널과 겹칠 때도 비켜 준다. 300 + 340 + 양쪽 여백 24씩보다 조금 넓게 잡는다 */
 @container sky (max-width: 700px) {
-  .sky-wrap:has(.detail:not([hidden])) #cleanup-notice { display: none; }
+  .sky-wrap:has(.detail:not([hidden])) :is(#cleanup-notice, .guide.intro) { display: none; }
 }
+/* 길잡이 */
+.guide {
+  position: absolute;
+  left: 1.5rem;
+  bottom: calc(1.5rem + 44px);
+  z-index: 3;
+  width: min(320px, calc(100% - 2rem));
+  padding: 1.1rem 1.25rem;
+  background: rgba(8, 10, 20, 0.94);
+  border: 1px solid rgba(201, 168, 106, 0.4);
+  border-radius: 14px;
+}
+.guide[hidden], .sky-wrap:has(.clist:not([hidden])) .guide { display: none; }
+.guide.intro { left: 50%; bottom: auto; top: 50%; translate: -50% -50%; padding: 2rem 1.5rem 1.5rem; text-align: center; }
+.sky-wrap:has(.guide.intro:not([hidden])) .empty { visibility: hidden; }
+.guide h2 { margin: 0; font: 400 1.15rem/1.5 var(--font-title); letter-spacing: 0.03em; color: var(--star); }
+.guide p { margin: 0; }
+.guide .guide-step { font: 400 0.72rem var(--font-mono); letter-spacing: 0.1em; color: var(--accent); }
+.guide.intro .guide-step { display: none; }
+.guide .guide-text { margin-top: 0.25rem; font-size: 0.84rem; line-height: 1.6; color: rgba(228, 217, 200, 0.75); }
+.guide-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.guide.intro .guide-actions { justify-content: center; margin-top: 1.25rem; }
+.guide-actions button[hidden] { display: none; }
+.guide-close { position: absolute; top: 0.4rem; right: 0.4rem; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--ink-soft); }
+.guide-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.guide > svg, .guide-link svg { display: block; width: 100%; margin-bottom: 0.75rem; overflow: visible; }
+.guide .guide-steps { position: absolute; top: 0.9rem; right: 2.75rem; width: 96px; }
+.guide:not(.intro) { padding: 0.8rem 1rem 0.9rem; }
+.guide:not(.intro) .guide-step { min-height: 1.4rem; }
+.guide:not(.intro) .guide-actions { margin-top: 0.6rem; }
+.guide:not(.intro) .guide-actions button { padding: 0.4rem 0.9rem; }
+.guide:not([data-page='0']) .guide-link, .guide:not([data-page='1']) .guide-sound, .guide.intro .guide-steps { display: none; }
+.guide .t-person { --c: var(--person); } .guide .t-place { --c: var(--place); } .guide .t-emotion { --c: var(--emotion); }
+/* 말에 불이 들어오고 → 별이 뜨고 → 선이 이어진다. 움직임을 끄면 다 이어진 모습으로 멈춘다 */
+.guide-link p { font: 1.05rem/1.8 var(--font-hand); }
+.guide-link span { color: var(--c); }
+.guide-link circle { fill: var(--c); filter: drop-shadow(0 0 5px var(--c)); transform-box: fill-box; transform-origin: center; }
+.guide-link path { fill: none; stroke: rgba(240, 214, 143, 0.7); stroke-width: 1.2; stroke-dasharray: 1; }
+.guide-link span { animation: guide-word 6s infinite both; }
+.guide-link circle { animation: guide-star 6s infinite both; }
+.guide-link path { animation: guide-line 6s infinite both; }
+.guide-link .t-place { animation-delay: 0.35s; } .guide-link .t-emotion { animation-delay: 0.7s; }
+@keyframes guide-word { 0%, 4% { color: var(--ink); } 12%, 94% { color: var(--c); } 100% { color: var(--ink); } }
+@keyframes guide-star { 0%, 14% { opacity: 0; scale: 0; } 20% { opacity: 1; scale: 1.7; } 26%, 88% { opacity: 1; scale: 1; } 94%, 100% { opacity: 0; scale: 1; } }
+@keyframes guide-line { 0%, 34% { stroke-dashoffset: 1; opacity: 1; } 58%, 88% { stroke-dashoffset: 0; opacity: 1; } 94%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.guide-sound path { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; transform-origin: center; animation: guide-wave 1.8s ease-in-out infinite alternate; }
+@keyframes guide-wave { from { scale: 1 0.45; } to { scale: 1 1; } }
+.guide-steps circle { fill: #39405a; transition: fill 0.6s; }
+.guide-steps circle.on { fill: var(--accent); filter: drop-shadow(0 0 5px var(--accent)); }
+.guide-steps line { stroke: var(--accent); stroke-width: 1.2; opacity: 0; transition: opacity 0.8s; }
+.guide-steps line.on { opacity: 0.7; }
+/* 좁은 하늘에서는 별을 누르는 단계부터 위로 비켜, 가운데 별과 아래쪽 상세 패널을 가리지 않는다. 패널은 그만큼 덜 높아진다 */
+@container sky (max-width: 700px) {
+  .guide:not(.intro) { --guide-top: 7.5rem; }
+  #guide:not(.intro, [data-page='2']) { top: var(--guide-top); bottom: auto; }
+  .sky-wrap:has(.guide:not(.intro):not([hidden])) .detail { max-height: max(11rem, calc(100% - 23rem)); }
+}
+#guide-btn[aria-expanded='true'] { color: var(--accent); border-color: rgba(240, 214, 143, 0.5); }
 .clist header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 .clist h2 { margin: 0; font: 400 0.7rem var(--font-mono); letter-spacing: 0.2em; color: rgba(201, 168, 106, 0.75); }
 .clist header button { background: none; border: 0; padding: 0.25rem; color: var(--star); cursor: pointer; }
@@ -1050,7 +1108,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .panel-pop .control-box { width: fit-content; margin-inline: auto; }
   .clist { left: auto; right: 1rem; bottom: calc(var(--tools-bottom) + 44px); max-height: calc(100% - var(--tools-bottom) - 8.25rem); }
   .cleanup-notice { left: auto; right: 1rem; bottom: calc(var(--tools-bottom) + 44px); }
-  .sky-wrap:has(.detail:not([hidden])) #cleanup-notice { display: none; }
+  .sky-wrap .guide:not(.intro) { --guide-top: 5.5rem; left: auto; right: 1rem; bottom: calc(var(--tools-bottom) + 44px); }
+  .sky-wrap:has(.detail:not([hidden])) :is(#cleanup-notice, .guide.intro) { display: none; }
   /* 알림이 들어오면 낮은 화면에서는 내용이 넘친다. 서랍 안을 스크롤하고, 알림은 아래쪽에 붙여 버튼이 늘 보이게 한다 */
   .paper-body { overflow-y: auto; margin: -0.6rem -1.25rem 0; padding: 0.6rem 1.25rem 0; } /* 여백은 램프 빛과 포커스 테두리가 잘리지 않을 만큼 */
   .paper-body > * { flex-shrink: 0; }
@@ -1069,5 +1128,5 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 
 @media (prefers-reduced-motion: reduce) {
   .edge { animation: none !important; } /* 관계 선과 고른 선의 규칙이 더 구체적이라 !important가 필요하다 */
-  .node .pop, .node .spikes, #sky .node.forming .halo, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg { animation: none; }
+  .node .pop, .node .spikes, #sky .node.forming .halo, #sky.hide-labels .node .body, .detail, .dust.twinkle, .field-drift, .lamp, .cleanup-star, .cleanup-star svg, .guide-link :is(span, circle, path), .guide-sound path { animation: none; }
 }
