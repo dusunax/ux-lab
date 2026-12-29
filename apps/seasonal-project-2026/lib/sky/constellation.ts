@@ -519,7 +519,10 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
   let formingIds: ReadonlySet<string> = new Set();
   let waiting = false;
   function paintForming() {
-    nodes.forEach((n) => n.el.classList.toggle('forming', waiting || formingIds.has(n.id)));
+    nodes.forEach((n) => {
+      n.el.classList.toggle('forming', waiting || formingIds.has(n.id));
+      n.el.classList.toggle('wait', waiting && !formingIds.has(n.id));
+    });
   }
   function wait(on: boolean) {
     waiting = on;

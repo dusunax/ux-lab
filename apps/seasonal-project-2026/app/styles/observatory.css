@@ -775,8 +775,9 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 #sky.hide-labels .node.lit .label,
 #sky.hide-labels .node.selected .label,
 #sky.hide-labels .node:focus-visible .label { opacity: 1; }
-/* AI가 읽는 중인 별. 결과가 와서 forming이 빠지면 .pop의 ignite가 다시 시작해 별이 켜진다 */
-#sky .node.forming .pop,
+/* AI가 읽는 중인 별. 결과가 와서 forming이 빠지면 .pop의 ignite가 다시 시작해 별이 켜진다.
+   기억을 찾는 동안(wait)에는 ignite를 끊지 않아, 답이 왔을 때 별이 꺼졌다 켜지지 않는다 */
+#sky .node.forming:not(.wait) .pop,
 #sky .node.forming .body { animation: none; }
 #sky .node.forming .halo {
   opacity: 0.7;
