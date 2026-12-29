@@ -31,7 +31,7 @@ import { initConstellationNames } from './ui/constellationNames';
 import { createDetail } from './ui/detail';
 import { initDrawer, initFullscreen, initPanelPlace, initResizeHandle } from './ui/layout';
 import { bindSwitch, initPanel } from './ui/panel';
-import { forgetExamples, initSearch, requestSearch } from './ui/search';
+import { type Asked, forgetExamples, initSearch, requestSearch, type SearchResult } from './ui/search';
 import { createStats } from './ui/stats';
 import { initStories } from './ui/stories';
 import { initTargetLabel, storedTitle } from './ui/targetLabel';
@@ -177,6 +177,7 @@ export function startApp() {
       markEdited();
       saveText();
     },
+    onAlike: (sentence) => search.findAlike(sentence),
   });
   const saveText = () => remote?.saveStory({ title: label.title, text: input.value, starTypes });
   function setStarTypes(next: StarTypes) {
@@ -783,6 +784,13 @@ export function startApp() {
     forgetExamples();
     account.show('signed-out');
   }
+  async function findMemories(asked: Asked): Promise<SearchResult> {
+    commitInput();
+    if (!(await saveAll()) || !accountId) return 'failed'; // 방금 쓴 글도 찾을 수 있게 먼저 저장한다
+    const result = await requestSearch(accountId, asked);
+    if (result === 'signed-out') expire();
+    return result;
+  }
   $('#clist-btn').addEventListener('click', () => search.close());
   const search = initSearch({
     getAccount: () => accountId,
@@ -796,13 +804,8 @@ export function startApp() {
       lightSentence();
       journalMarks.hide();
     },
-    async search(query) {
-      commitInput();
-      if (!(await saveAll()) || !accountId) return 'failed'; // 방금 쓴 글도 찾을 수 있게 먼저 저장한다
-      const result = await requestSearch(accountId, query);
-      if (result === 'signed-out') expire();
-      return result;
-    },
+    search: (query) => findMemories({ query }),
+    searchAlike: (text) => findMemories({ from: { story: storyId, text } }),
     async onPick({ story, text }) {
       if (story !== storyId) await runStory(() => switchStory(story));
       if (story !== storyId) return 'failed';

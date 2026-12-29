@@ -1,7 +1,8 @@
 // 의미 검색 API. 벡터와 점수는 돌려주지 않고, 검색어는 로그에 남기지 않는다.
 import { NextResponse } from 'next/server';
 import { accountsEnabled, authorizeWrite, sessionUser, SIGN_IN_REQUIRED } from '../../../lib/server/auth';
-import { loadExamples, searchMemories } from '../../../lib/server/search';
+import { alikeMemories, loadExamples, searchMemories } from '../../../lib/server/search';
+import { MAX_TEXT } from '../../../lib/server/validate';
 import { llmConfig, readingsVersion } from '../analyze/llm';
 
 export const dynamic = 'force-dynamic';
@@ -26,10 +27,10 @@ export async function GET() {
   }
 }
 
-// POST { account, query } → { results: [{ story, title, text, emotions }], limited }
+// POST { account, query } 또는 { account, from: { story, text } } → { results: [{ story, title, text, emotions }], limited }
 export async function POST(request: Request) {
   if (!llmConfig().enabled || !accountsEnabled()) return fail('llm-disabled', 503);
-  let body: { account?: unknown; query?: unknown } | null;
+  let body: { account?: unknown; query?: unknown; from?: { story?: unknown; text?: unknown } } | null;
   try {
     body = await request.json();
   } catch {
@@ -37,10 +38,12 @@ export async function POST(request: Request) {
   }
   const auth = await authorizeWrite(body?.account);
   if ('error' in auth) return fail(auth.error, auth.status);
+  const { story, text } = body?.from ?? {};
+  const from = typeof story === 'string' && typeof text === 'string' && text.length <= MAX_TEXT ? { story, text } : null;
   const query = typeof body?.query === 'string' ? body.query.trim() : '';
-  if (!query || query.length > MAX_QUERY) return fail('invalid-query', 400);
+  if (!from && (!query || query.length > MAX_QUERY)) return fail('invalid-query', 400);
   try {
-    const found = await searchMemories(auth.user, query, readingsVersion());
+    const found = from ? await alikeMemories(auth.user, from, readingsVersion()) : await searchMemories(auth.user, query, readingsVersion());
     return typeof found === 'string' ? fail(...FAILURES[found]) : NextResponse.json(found);
   } catch (error) {
     console.error('의미 검색 실패:', error);

@@ -47,9 +47,10 @@ interface DetailOptions {
   getGraph: () => Graph;
   onPick: (id: string) => void;
   onType: (id: string, type: MentionType) => void;
+  onAlike: (sentence: string) => void;
 }
 
-export function createDetail({ getGraph, onPick, onType }: DetailOptions) {
+export function createDetail({ getGraph, onPick, onType, onAlike }: DetailOptions) {
   const panel = $('#detail');
   const typeSelect = $<HTMLSelectElement>('#detail-type');
   let current: GraphNode | null = null;
@@ -73,7 +74,15 @@ export function createDetail({ getGraph, onPick, onType }: DetailOptions) {
     typeSelect.value = node.type;
     $('#detail-meta').textContent = `${node.count}번 · 문장 ${node.sentences.size}개`;
     $('#detail-sentences').replaceChildren(
-      ...[...node.sentences].map((i) => highlightSentence(graph.sentences[i] ?? '', node.surfaces)),
+      ...[...node.sentences].map((i) => {
+        const sentence = graph.sentences[i] ?? '';
+        const alike = create('button', { className: 'alike', text: '관련 기억 찾기' });
+        alike.type = 'button';
+        alike.addEventListener('click', () => onAlike(sentence));
+        const line = highlightSentence(sentence, node.surfaces);
+        line.append(' ', alike);
+        return line;
+      }),
     );
 
     const chip = (id: string) => {

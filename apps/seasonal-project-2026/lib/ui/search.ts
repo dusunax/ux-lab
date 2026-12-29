@@ -15,18 +15,21 @@ const TIMEOUT_MS = 60000; // 글이 많으면 첫 검색이 오래 걸린다
 const MESSAGES = {
   searching: '별들이 비슷한 마음을 찾고 있어요.',
   empty: '비슷한 기억을 찾지 못했어요. 다르게 물어보세요.',
+  unlike: '아직 관련 기억이 없어요. 글이 쌓이면 다시 찾아보세요.',
   limited: '글이 많아 일부 문장은 아직 찾을 수 없어요. 내일 다시 물어보세요.',
   limit: '오늘은 더 물어볼 수 없어요. 한국 시간 밤 12시부터 다시 물어볼 수 있어요.',
   failed: '찾지 못했어요. 잠시 뒤 다시 물어보세요.',
   starless: '이 문장에는 별이 없어요.',
 };
 
-export async function requestSearch(account: string, query: string): Promise<SearchResult> {
+export type Asked = { query: string } | { from: { story: string; text: string } };
+
+export async function requestSearch(account: string, asked: Asked): Promise<SearchResult> {
   try {
     const response = await fetch('/api/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ account, query }),
+      body: JSON.stringify({ account, ...asked }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (response.ok) return await response.json();
@@ -65,23 +68,25 @@ async function loadExamples(account: string): Promise<string[]> {
 interface SearchOptions {
   getAccount: () => string | null;
   search: (query: string) => Promise<SearchResult>;
+  searchAlike: (sentence: string) => Promise<SearchResult>;
   onPick: (memory: Memory) => Promise<'shown' | 'starless' | 'failed'>;
   onWait: (on: boolean) => void;
   onOpen: () => void;
   onClose: () => void;
 }
 
-export function initSearch({ getAccount, search, onPick, onWait, onOpen, onClose }: SearchOptions) {
+export function initSearch({ getAccount, search, searchAlike, onPick, onWait, onOpen, onClose }: SearchOptions) {
   const bar = $('#search');
   const pop = $('#search-pop');
   const form = $<HTMLFormElement>('#search-form');
   const input = $<HTMLInputElement>('#search-input');
   const submit = $<HTMLButtonElement>('#search-submit');
   const status = $('#search-status');
+  const about = $('#search-about');
   const hint = $('#search-hint');
   const examples = $('#search-examples');
   const items = $('#search-items');
-  let dropped = false; // 답을 기다리는 동안 비웠으면 늦게 온 답을 버린다
+  let turn = 0; // 답을 기다리는 동안 비웠거나 다른 것을 찾으면 늦게 온 답을 버린다
   let returning = false; // 닫으면서 포커스를 돌려줄 때 다시 열리지 않게 한다
 
   function resultButton(memory: Memory) {
@@ -143,33 +148,35 @@ export function initSearch({ getAccount, search, onPick, onWait, onOpen, onClose
     input.value = '';
     items.replaceChildren();
     status.textContent = '';
+    about.hidden = true;
     hint.hidden = false;
   }
   // 예시 질문까지 비운다. 글을 모두 바꾸거나 계정이 바뀌면 앞의 글에서 나온 말이 남지 않게 한다
   function reset() {
-    dropped = true;
+    turn += 1;
+    waitFor(false);
     close();
     clear();
     examples.replaceChildren();
   }
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const query = input.value.trim();
-    if (!query || submit.disabled) return;
+  function waitFor(on: boolean) {
+    submit.disabled = on;
+    onWait(on);
+  }
+
+  async function ask(request: () => Promise<SearchResult>, empty: string) {
+    turn += 1;
+    const mine = turn;
     open();
     onClose(); // 앞에서 고른 문장의 강조를 끈다
-    submit.disabled = true;
-    if (matchMedia('(pointer: coarse)').matches) input.blur(); // 화면 키보드가 결과를 가리지 않게 닫는다
-    dropped = false;
     items.replaceChildren();
     hint.hidden = true;
     status.textContent = MESSAGES.searching;
-    onWait(true);
-    const found = await search(query);
-    onWait(false);
-    submit.disabled = false;
-    if (dropped) return;
+    waitFor(true);
+    const found = await request();
+    if (mine !== turn) return;
+    waitFor(false);
     if (typeof found === 'string') {
       hint.hidden = false;
       status.textContent = found === 'signed-out' ? '' : MESSAGES[found];
@@ -177,8 +184,26 @@ export function initSearch({ getAccount, search, onPick, onWait, onOpen, onClose
     }
     items.replaceChildren(...found.results.map(resultButton));
     hint.hidden = found.results.length > 0;
-    status.textContent = [!found.results.length && MESSAGES.empty, found.limited && MESSAGES.limited].filter(Boolean).join(' ');
+    status.textContent = [!found.results.length && empty, found.limited && MESSAGES.limited].filter(Boolean).join(' ');
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const query = input.value.trim();
+    if (!query || submit.disabled) return;
+    if (matchMedia('(pointer: coarse)').matches) input.blur(); // 화면 키보드가 결과를 가리지 않게 닫는다
+    about.hidden = true;
+    void ask(() => search(query), MESSAGES.empty);
   });
+
+  function findAlike(sentence: string) {
+    input.value = '';
+    about.hidden = false;
+    $('#search-from').textContent = sentence;
+    void ask(() => searchAlike(sentence), MESSAGES.unlike);
+    $('#search-close').focus(); // 누른 버튼은 상세 패널과 함께 숨는다
+  }
+
   for (const type of ['focus', 'click', 'input']) input.addEventListener(type, open);
   $('#search-close').addEventListener('click', () => {
     if (!submit.disabled) clear();
@@ -192,6 +217,7 @@ export function initSearch({ getAccount, search, onPick, onWait, onOpen, onClose
   return {
     close,
     reset,
+    findAlike,
     setEnabled(enabled: boolean) {
       bar.hidden = !enabled;
       if (!enabled) reset();

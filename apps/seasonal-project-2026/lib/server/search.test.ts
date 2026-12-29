@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { exampleQuestions, rankMemories } from './search';
+import { closestTo, exampleQuestions, rankMemories } from './search';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,4 +38,22 @@ test('빠진 종류는 남은 말로 채우고, 받침에 맞는 조사를 붙�
     { type: 'person', label: '친구' }, { type: 'emotion', label: '감사' }, { type: 'emotion', label: '낯섦' },
   ])).toEqual(['친구와 함께한 순간은?', '감사를 느꼈던 순간은?', '낯섦을 느꼈던 순간은?']);
   expect(exampleQuestions([])).toEqual([]);
+});
+
+// 모든 문장이 한쪽(첫 축)으로 쏠려 있어, 보정하지 않으면 서로 다 비슷해 보인다
+const vector = (x: number, y: number) => [10, x, y];
+
+test('모든 글에 깔린 비슷함을 빼고 가까운 순서로 고른다', () => {
+  const vectors = [vector(3, 0), vector(2.9, 0.5), vector(-3, 0.5), vector(2.5, 1), vector(-3, -2), vector(-2.4, 0)];
+  expect(closestTo(0, vectors)).toEqual([1, 3]);
+});
+
+test('세 개까지만 고르고, 고른 문장과 같은 자리는 뺀다', () => {
+  const near = [vector(3, 0), vector(3, 0.1), vector(3, 0.2), vector(3, 0.3), vector(3, 0.4)];
+  expect(closestTo(0, [...near, ...near.map(([, x, y]) => vector(-x, -y))])).toEqual([1, 2, 3]);
+});
+
+test('견줄 문장이 없으면 비운다', () => {
+  expect(closestTo(0, [vector(1, 0)])).toEqual([]);
+  expect(closestTo(0, [vector(1, 0), vector(1, 0)])).toEqual([]);
 });
