@@ -184,7 +184,8 @@ export function initSearch({ getAccount, search, searchAlike, onPick, onWait, on
     }
     items.replaceChildren(...found.results.map(resultButton));
     hint.hidden = found.results.length > 0;
-    status.textContent = [!found.results.length && empty, found.limited && MESSAGES.limited].filter(Boolean).join(' ');
+    if (found.limited) status.textContent = MESSAGES.limited;
+    else status.textContent = found.results.length ? '' : empty;
   }
 
   form.addEventListener('submit', (event) => {
