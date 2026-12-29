@@ -114,6 +114,7 @@ export function initSearch({ getAccount, search, searchAlike, onPick, onWait, on
     more.type = 'button';
     const row = create('li', {}, [more]);
     more.addEventListener('click', () => {
+      unmark(); // 고른 문장이 있으면 창이 줄어 있어 펼친 문장이 가려진다
       const shown = rest.map(resultButton);
       row.replaceWith(...shown);
       shown[0].querySelector('button')?.focus(); // 누른 버튼이 없어진다
