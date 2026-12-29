@@ -232,7 +232,13 @@ interface SyncOptions {
 }
 
 export function createRemoteSync({ account, story: storyId, versions, onSignedOut, onChanged }: SyncOptions) {
-  let known: Known = { story: [versions.story], constellations: [versions.constellations] };
+  // 다른 탭이 보내고 아직 응답을 받지 못한 저장도, 다른 기기의 것으로 보지 않게 이어받는다
+  const stored = readKnown();
+  const since = (part: keyof Versions) => {
+    const index = stored?.[part].indexOf(versions[part]) ?? -1;
+    return index < 0 ? [versions[part]] : stored![part].slice(index);
+  };
+  let known: Known = { story: since('story'), constellations: since('constellations') };
   // 다른 탭이 이야기를 바꿨으면 브라우저에 적힌 값은 그 이야기의 것이라 건드리지 않는다
   const isCurrent = () => readStored(STORAGE_KEYS.story) === storyId;
   const storeKnown = () => {
@@ -277,8 +283,10 @@ export function createRemoteSync({ account, story: storyId, versions, onSignedOu
     }
     return response;
   };
+  let edited: string | null = null; // 올리는 값을 마지막으로 고친 때
   const settle = () => {
-    if (story.saved && constellations.saved && isCurrent()) clearUnsynced();
+    // 그 뒤 다른 탭에서 고친 글이 있으면 아직 다 올린 것이 아니다
+    if (story.saved && constellations.saved && isCurrent() && readStored(STORAGE_KEYS.edited) === edited) clearUnsynced();
   };
   const story = debounced(() => put('story', values), '이야기', settle);
   const constellations = debounced(() => put('constellations', { constellations: records }), '별자리', settle);
@@ -291,12 +299,14 @@ export function createRemoteSync({ account, story: storyId, versions, onSignedOu
     saveStory(next: Omit<Snapshot, 'constellations'>) {
       if (stopped) return;
       storeKnown(); // 다른 탭이 저장했어도, 이 글이 바탕으로 삼은 버전을 남긴다
+      edited = readStored(STORAGE_KEYS.edited);
       values = next;
       story.schedule();
     },
     saveConstellations(next: readonly ConstellationRecord[]) {
       if (stopped) return;
       storeKnown();
+      edited = readStored(STORAGE_KEYS.edited);
       records = next;
       constellations.schedule();
     },

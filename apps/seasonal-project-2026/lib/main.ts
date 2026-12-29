@@ -36,6 +36,7 @@ import { initTargetLabel, storedTitle } from './ui/targetLabel';
 
 const MAX_CHARS = 10000; // textarea의 maxLength와 같다
 const DEBOUNCE_MS = 260;
+const MAX_SAVE_TRIES = 3;
 const CLEANUP_DELAY_MS = 500; // 입력이 멈춘 뒤 별자리를 지우기까지
 const SIGN_OUT_TIMEOUT_MS = 10000;
 type SignedIn = RemoteState & { account: string };
@@ -440,6 +441,7 @@ export function startApp() {
     account.notify(ACCOUNT_MESSAGES.expired);
   };
   // 다른 기기나 탭에서 계정의 글을 바꿨다. 덮지 않고, 처음 열 때처럼 무엇을 남길지 다시 정한다
+  let reconnecting: Promise<void> | null = null;
   const reconnect = async () => {
     detach();
     if (!(await connectAccount())) account.notify(ACCOUNT_MESSAGES.loadFailed);
@@ -530,15 +532,21 @@ export function startApp() {
 
   // 이 이야기에서 바뀐 값을 모두 올린다. 마지막 값까지 저장됐으면 true
   async function saveAll(): Promise<boolean> {
-    if (!remote) return false;
-    if (hasUnsynced()) {
-      // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
-      remote.adoptKnown();
-      remote.saveStory({ title: storedTitle(), text: readStored(STORAGE_KEYS.journal) ?? '', starTypes: readStarTypes() });
-      const stored = readConstellations();
-      remote.saveConstellations(stored.writable ? stored.records : records);
+    // 올리는 동안 다른 탭에서 이어 쓰면 다시 올린다. 계속 쓰고 있으면 끝없이 기다리지 않는다
+    for (let tries = 0; remote && tries < MAX_SAVE_TRIES; tries += 1) {
+      if (hasUnsynced()) {
+        // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
+        remote.adoptKnown();
+        remote.saveStory({ title: storedTitle(), text: readStored(STORAGE_KEYS.journal) ?? '', starTypes: readStarTypes() });
+        const stored = readConstellations();
+        remote.saveConstellations(stored.writable ? stored.records : records);
+      }
+      const saved = await remote.flush();
+      if (!remote) await reconnecting; // 다른 탭이 먼저 저장했으면 다시 이은 뒤 마저 올린다
+      else if (!saved) return false;
+      else if (!hasUnsynced()) return true;
     }
-    return (await remote.flush()) && !hasUnsynced();
+    return false;
   }
 
   // 저장을 마친 뒤에만 로그아웃하고, 로그아웃이 확인된 뒤에만 브라우저의 글을 지운다. 알릴 말이 있으면 돌려준다
@@ -628,7 +636,7 @@ export function startApp() {
     store(STORAGE_KEYS.account, owner);
     storyMenu.show(stories, id);
     storyMenu.rename(label.title);
-    remote = createRemoteSync({ account: owner, story: id, versions, onSignedOut: expire, onChanged: () => void reconnect() });
+    remote = createRemoteSync({ account: owner, story: id, versions, onSignedOut: expire, onChanged: () => { reconnecting = reconnect(); } });
   }
 
   // 계정의 이야기를 열어 화면의 글을 바꾼다. 앞 이야기의 저장은 이미 끝나 있어야 한다
