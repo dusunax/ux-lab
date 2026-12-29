@@ -267,23 +267,57 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .story-menu {
   position: fixed;
   inset: auto;
-  width: 220px;
+  flex-direction: column;
+  width: 280px;
   margin: 0;
   padding: 0.5rem;
+  overflow: hidden;
   border: 1px solid rgba(240, 214, 143, 0.35);
   border-radius: 12px;
   background: #12141d;
   color: var(--ink);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
-.story-menu ul { max-height: 40vh; margin: 0 0 0.4rem; padding: 0 0 0.4rem; overflow-y: auto; border-bottom: 1px solid rgba(228, 217, 200, 0.18); list-style: none; }
-.story-menu button { display: block; width: 100%; min-height: 40px; padding: 0 0.7rem; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 0.88rem var(--font-ui); text-align: left; }
-.story-menu button:hover:not(:disabled) { background: rgba(240, 214, 143, 0.14); }
-.story-menu button:disabled { opacity: 0.4; cursor: default; }
+.story-menu:popover-open { display: flex; }
+.story-menu ul {
+  --row: 42px;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: calc(var(--row) * 6.5); /* 반쯤 걸친 줄로 아래에 더 있다는 것을 알린다 */
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(228, 217, 200, 0.18) transparent;
+  list-style: none;
+}
+.story-menu li { display: flex; align-items: center; height: var(--row); border-radius: 8px; }
+.story-menu li.current { background: rgba(240, 214, 143, 0.12); }
+.story-menu button { min-height: 40px; padding: 0 0.6rem; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 0.92rem var(--font-ui); }
+.story-menu button:focus-visible { outline-offset: -2px; }
+.story-menu svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.story-menu .story-pick { display: flex; flex: 1; align-items: center; gap: 0.65rem; min-width: 0; height: 100%; text-align: left; }
+.story-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-pick svg { width: 16px; height: 16px; opacity: 0.55; }
 .story-menu [aria-current] { color: var(--accent); }
-.story-menu [aria-current]::after { content: '✓' / ''; float: right; }
-.story-title-input { width: 100%; height: 40px; margin: 0 0 0.6rem; padding: 0 0.7rem; border: 1px solid rgba(201, 168, 106, 0.45); border-radius: 8px; background: rgba(3, 4, 8, 0.6); color: var(--ink); font: 16px var(--font-ui); /* 16px보다 작으면 iOS가 화면을 확대한다 */ }
-.story-title-input:focus { outline: none; border-color: var(--accent); }
+.story-pick[aria-current] svg { fill: currentColor; opacity: 1; filter: drop-shadow(0 0 4px rgba(240, 214, 143, 0.7)); }
+@media (hover: hover) {
+  .story-menu button:hover { background: rgba(240, 214, 143, 0.14); }
+  .story-pick:hover svg { color: var(--accent); opacity: 1; }
+}
+.story-tools { display: flex; flex: none; padding-right: 2px; }
+.story-menu .story-tools button { display: grid; place-items: center; width: 36px; padding: 0; }
+.story-menu .story-tools button[hidden] { display: none; }
+#story-delete { color: #f0a79f; }
+.story-menu .story-new { display: flex; flex: none; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 0.5rem; border: 1px dashed rgba(240, 214, 143, 0.5); color: var(--accent); }
+.story-new svg { width: 14px; height: 14px; stroke-width: 1.6; }
+.story-form { display: flex; flex: 1; gap: 0.3rem; min-width: 0; }
+.story-menu .story-new[hidden], .story-form[hidden] { display: none; }
+.story-menu > .story-form { flex: none; margin-top: 0.5rem; }
+.story-form input { flex: 1; min-width: 0; height: 40px; padding: 0 0.6rem; border: 1px solid rgba(201, 168, 106, 0.45); border-radius: 8px; background: rgba(3, 4, 8, 0.6); color: var(--ink); font: 16px var(--font-ui); /* 16px보다 작으면 iOS가 화면을 확대한다 */ }
+.story-form input:focus { outline: none; border-color: var(--accent); }
+.story-form button { flex: none; color: var(--accent); }
 
 /* 오른쪽: 접안렌즈 너머 하늘 */
 .sky-wrap {

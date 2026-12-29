@@ -860,7 +860,11 @@ export function startApp() {
   }
   const storyMenu = initStories({
     onPick: (id) => void runStory(() => switchStory(id)),
-    onCreate: (title) => void runStory(() => newStory(title)),
+    onCreate: async (title) => {
+      const before = storyId;
+      await runStory(() => newStory(title));
+      if (storyId !== before) storyMenu.open();
+    },
     onRename: (title) => label.rename(title),
     onDelete: (title) => confirmThen({
       title: '이야기를 삭제할까요?',
