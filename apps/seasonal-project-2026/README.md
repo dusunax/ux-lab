@@ -360,7 +360,8 @@ seasonal-project-2026/
 │   └── sample.ts               # 예시 글
 ├── docs/
 │   ├── llm-plan.md             # LLM 연결 계획
-│   └── rendering-performance/  # 렌더링 속도 기록, 재는 스크립트
+│   ├── rendering-performance/  # 렌더링 속도 기록, 재는 스크립트
+│   └── semantic-search/        # 의미 검색 평가 문장, 재는 스크립트
 ├── .env.example                # 환경변수 자리
 └── docker-compose.yml          # 로컬 Neo4j
 ```
