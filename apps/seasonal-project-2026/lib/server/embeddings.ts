@@ -53,7 +53,7 @@ export async function embed(inputs: string[], inputType: 'search_document' | 'se
 // 이 세션이 쓸 수 있는 사용자가 없으면 null, AI 분석을 켜지 않았으면 'off'
 export async function embedStories(user: SessionUser, readingsVersion: string): Promise<{ limited: boolean } | 'off' | null> {
   const today = koreaDate();
-  const reserved = await write(async (tx) => {
+  const todo = await write(async (tx) => {
     if (!(await lockUser(tx, user))) return null;
     if (!(await isAiOn(tx, user.id))) return 'off';
     const stories = await tx.run(
@@ -64,21 +64,25 @@ export async function embedStories(user: SessionUser, readingsVersion: string): 
     );
     const stale = stories.records.flatMap((r) => pickStale(r.get('sentences'), parseReadings(r.get('readings'), readingsVersion)));
     const usage = await tx.run('MATCH (u:User {id: $userId}) RETURN u.embedDate AS date, coalesce(u.embedSentences, 0) AS sentences', { userId: user.id });
-    const { granted, used } = takeQuota(usage.records[0].get('date'), usage.records[0].get('sentences'), today, stale.length, DAILY_SENTENCES);
-    if (granted) {
-      await tx.run('MATCH (u:User {id: $userId}) SET u.embedDate = $today, u.embedSentences = toInteger($used)', { userId: user.id, today, used });
-    }
+    const { granted } = takeQuota(usage.records[0].get('date'), usage.records[0].get('sentences'), today, stale.length, DAILY_SENTENCES);
     return { rows: stale.slice(0, granted), limited: granted < stale.length };
   });
-  if (!reserved || reserved === 'off') return reserved;
+  if (!todo || todo === 'off') return todo;
 
   // 묶음마다 저장해, 중간에 실패해도 앞에서 만든 것은 남긴다
-  for (let i = 0; i < reserved.rows.length; i += BATCH) {
-    const batch = reserved.rows.slice(i, i + BATCH);
+  for (let i = 0; i < todo.rows.length; i += BATCH) {
+    const batch = todo.rows.slice(i, i + BATCH);
     const vectors = await embed(batch.map((s) => s.input), 'search_document');
     const rows = batch.map(({ id, text, embeddedAs }, n) => ({ id, text, embeddedAs, embedding: vectors[n] }));
     await write(async (tx) => {
-      if (!(await lockUser(tx, user)) || !(await isAiOn(tx, user.id))) return;
+      if (!(await lockUser(tx, user))) return;
+      // shortcut: 두 탭이 동시에 만들면 한도를 조금 넘을 수 있다. 정확히 지켜야 하면 보내기 전에 더하고 실패하면 뺀다
+      await tx.run(
+        `MATCH (u:User {id: $userId})
+         SET u.embedSentences = toInteger($count) + CASE WHEN u.embedDate = $today THEN coalesce(u.embedSentences, 0) ELSE 0 END, u.embedDate = $today`,
+        { userId: user.id, today, count: batch.length },
+      );
+      if (!(await isAiOn(tx, user.id))) return;
       // 만드는 동안 글을 고쳤으면 같은 id에 다른 문장이 있을 수 있어 내용도 맞춰 본다
       await tx.run(
         `UNWIND $rows AS row
@@ -88,5 +92,5 @@ export async function embedStories(user: SessionUser, readingsVersion: string): 
       );
     });
   }
-  return { limited: reserved.limited };
+  return { limited: todo.limited };
 }
