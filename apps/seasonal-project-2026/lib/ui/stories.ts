@@ -101,7 +101,8 @@ export function initStories({ onPick, onCreate, onRename, onDelete }: StoriesOpt
       renameButton.focus();
     });
   });
-  deleteButton.addEventListener('click', () => {
+  deleteButton.addEventListener('click', (event) => {
+    if (event.detail > 1) return; // 제목 바꾸기를 두 번 누르면 그 자리에 나타난 이 버튼에 닿는다
     menu.hidePopover();
     onDelete(currentTitle());
   });
