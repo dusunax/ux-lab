@@ -331,6 +331,7 @@ seasonal-project-2026/
 │   │   ├── auth.ts             # 로그인 설정, 세션에서 사용자 id 꺼내기
 │   │   ├── aiReadings.ts       # AI가 읽은 문장의 결과 저장
 │   │   ├── aiUsage.ts          # AI 분석 하루 한도와 하루 합계 기록
+│   │   ├── embeddings.ts       # 의미 검색용 문장 임베딩 생성과 저장
 │   │   ├── neo4j.ts            # 드라이버, 유일 제약, 읽기·쓰기 트랜잭션
 │   │   ├── storyStore.ts       # 이야기 그래프 저장·조회
 │   │   ├── userStore.ts        # 사용자 만들기, 유저네임 저장, 계정 삭제
