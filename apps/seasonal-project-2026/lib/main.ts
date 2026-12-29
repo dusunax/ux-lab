@@ -4,6 +4,7 @@ import { createAmbient } from './audio/ambient';
 import { createAnalyzer } from './analysis/analyzer';
 import { createLlmEngine, loadAiStatus, saveAiOn } from './analysis/engines/llm';
 import { rulesEngine } from './analysis/engines/rules';
+import { sentenceRanges } from './analysis/graph';
 import type { AiStatus, AnalyzeStatus, Graph } from './analysis/types';
 import { $ } from './dom';
 import { SAMPLE } from './sample';
@@ -30,6 +31,7 @@ import { initConstellationNames } from './ui/constellationNames';
 import { createDetail } from './ui/detail';
 import { initDrawer, initFullscreen, initPanelPlace, initResizeHandle } from './ui/layout';
 import { bindSwitch, initPanel } from './ui/panel';
+import { forgetExamples, initSearch, requestSearch } from './ui/search';
 import { createStats } from './ui/stats';
 import { initStories } from './ui/stories';
 import { initTargetLabel, storedTitle } from './ui/targetLabel';
@@ -124,6 +126,7 @@ export function startApp() {
     onWrite: startWriting,
     onReopen() {
       clist.close();
+      search.close();
       pick(null);
     },
   });
@@ -135,6 +138,8 @@ export function startApp() {
     onSelect: (node, neighborIds) => {
       renderDetail(node, neighborIds);
       cnames.showFor(node);
+      found = null;
+      if (node) search.close(); // 상세 패널과 겹치지 않게 닫는다
       if (node && node.id !== soundedId) {
         ambient.star(node.type, node.label);
         guide.did('pick');
@@ -144,7 +149,7 @@ export function startApp() {
   });
   const pick = (id: string | null) => {
     constellation.select(id);
-    if (hovered) lightHovered();
+    if (hovered) lightSentence();
   };
   const clist = initConstellationList({ getGraph: () => latest, onPick: pick, onRemove: (id) => cnames.remove(id) });
   const cnames = initConstellationNames({
@@ -191,7 +196,7 @@ export function startApp() {
       }
       latest = graph;
       constellation.update(graph, status.forming);
-      if (hovered) lightHovered();
+      if (hovered ?? found) lightSentence();
       cnames.graphChanged();
       renderStats(graph, status);
       clist.refresh();
@@ -200,13 +205,17 @@ export function startApp() {
     },
   });
   let hovered: string | null = null;
-  function lightHovered() {
+  let found: string | null = null; // 검색 결과에서 고른 문장
+  function lightSentence(): boolean {
     const { nodes, sentences } = latest;
-    constellation.light(nodes.filter((n) => [...n.sentences].some((i) => sentences[i] === hovered)).map((n) => n.id));
+    const sentence = hovered ?? found;
+    const ids = nodes.filter((n) => [...n.sentences].some((i) => sentences[i] === sentence)).map((n) => n.id);
+    constellation.light(ids);
+    return ids.length > 0;
   }
   initSentenceHover(input, (sentence) => {
     hovered = sentence;
-    lightHovered();
+    lightSentence();
   });
   const renderStats = createStats({ onPick: pick, hasDeep: () => analyzer.hasDeep });
 
@@ -297,6 +306,9 @@ export function startApp() {
     waitForQuiet(); // 종류를 비울 때 이전 글의 별이 새 글의 별로 남지 않게 먼저 멈춘다
     setStarTypes([]);
     refresh();
+    search.reset();
+    forgetExamples();
+    void saveAll(); // 다음 예시 질문을 지운 글로 만들지 않게 바로 저장한다
     input.focus();
   }
   $('#sample').addEventListener('click', (event) => {
@@ -369,11 +381,12 @@ export function startApp() {
     const target = event.target as Element;
     if (target.matches('.legend, .sky-tools')) pick(null);
   });
-  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 고른 별 → 길잡이
+  // Esc는 가장 위에 열린 것 하나만 닫는다: 확인·계정·조종 패널 팝업(스스로 닫힘) → 모바일 서랍 → 별자리 목록 → 기억 찾기 → 고른 별 → 길잡이
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]') || account.isOpen || storyMenu.isOpen) return;
     if (drawer.isOpen) drawer.close();
     else if (clist.isOpen) clist.close();
+    else if (search.isOpen) search.close();
     else if (soundedId) pick(null);
     else if (guide.isOpen) guide.close();
   });
@@ -418,6 +431,7 @@ export function startApp() {
     const on = Boolean(status.enabled && status.on);
     if (on !== analyzer.hasDeep) analyzer.setDeep(on ? createLlmEngine(storyId, refreshAi, status.saved) : null);
     account.showAi(status);
+    showSearch();
   }
   // 확인하지 못했으면 앞서 알던 설정을 그대로 두고 false를 돌려준다
   async function refreshAi(): Promise<boolean> {
@@ -437,7 +451,7 @@ export function startApp() {
   // 로그인이 풀렸거나 다른 탭에서 계정이 바뀌었다
   const expire = () => {
     detach();
-    account.show('signed-out');
+    showSignedOut();
     account.notify(ACCOUNT_MESSAGES.expired);
   };
   // 다른 기기나 탭에서 계정의 글을 바꿨다. 덮지 않고, 처음 열 때처럼 무엇을 남길지 다시 정한다
@@ -563,7 +577,7 @@ export function startApp() {
     const after = await fetchRemote();
     if (!after || after.account) return ACCOUNT_MESSAGES.signOutFailed;
     detach();
-    account.show('signed-out');
+    showSignedOut();
     if (!synced) return null; // 계정에 저장하지 않던 글이라 브라우저에 남긴다
     if (hasUnsynced()) return ACCOUNT_MESSAGES.keptUnsaved; // 로그아웃하는 동안 다른 탭에서 글을 바꿨다
     forgetAccount();
@@ -637,6 +651,7 @@ export function startApp() {
     storyMenu.show(stories, id);
     storyMenu.rename(label.title);
     remote = createRemoteSync({ account: owner, story: id, versions, onSignedOut: expire, onChanged: () => { reconnecting = reconnect(); } });
+    showSearch();
   }
 
   // 계정의 이야기를 열어 화면의 글을 바꾼다. 앞 이야기의 저장은 이미 끝나 있어야 한다
@@ -657,7 +672,7 @@ export function startApp() {
     const stored = await fetchRemote(wanted);
     if (!stored) return false;
     if (!stored.account) {
-      account.show('signed-out');
+      showSignedOut();
       return true;
     }
     accountId = stored.account;
@@ -756,6 +771,44 @@ export function startApp() {
     openStory(stored as SignedIn, stored.story);
     return null;
   }
+
+  // 계정에 이어진 글만 찾을 수 있다
+  const showSearch = () => search.setEnabled(Boolean(remote && aiStatus.enabled && aiStatus.on));
+  function showSignedOut() {
+    showSearch();
+    forgetExamples();
+    account.show('signed-out');
+  }
+  $('#clist-btn').addEventListener('click', () => search.close());
+  const search = initSearch({
+    getAccount: () => accountId,
+    onWait: (on) => constellation.wait(on),
+    onOpen() {
+      clist.close();
+      pick(null);
+    },
+    onClose() {
+      found = null;
+      lightSentence();
+      journalMarks.hide();
+    },
+    async search(query) {
+      commitInput();
+      if (!(await saveAll()) || !accountId) return 'failed'; // 방금 쓴 글도 찾을 수 있게 먼저 저장한다
+      const result = await requestSearch(accountId, query);
+      if (result === 'signed-out') expire();
+      return result;
+    },
+    async onPick({ story, text }) {
+      if (story !== storyId) await runStory(() => switchStory(story));
+      if (story !== storyId) return 'failed';
+      pick(null);
+      found = text;
+      const range = sentenceRanges(input.value).find(([from, to]) => input.value.slice(from, to) === text);
+      if (range) journalMarks.show([range]);
+      return lightSentence() ? 'shown' : 'starless';
+    },
+  });
 
   async function newStory(title: string): Promise<string | null> {
     commitInput();
