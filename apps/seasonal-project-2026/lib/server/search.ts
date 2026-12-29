@@ -1,5 +1,6 @@
 // 뜻이 비슷한 문장 찾기(서버 전용). 모델과 기준값을 고른 방법은 docs/semantic-search에 있다.
 //   (:User {searchDate, searches})  오늘 검색한 횟수
+import type { Mention } from '../analysis/types';
 import { parseReadings } from './aiReadings';
 import { isAiOn, koreaDate, takeQuota } from './aiUsage';
 import { callOpenRouter, embed, embedInput, embedStories } from './embeddings';
@@ -12,6 +13,9 @@ const RESULTS = 8;
 const MIN_SCORE = 0.07; // 1위가 이보다 낮으면 찾는 내용이 없는 것으로 본다
 const DAILY_SEARCHES = 100;
 const EXAMPLES = 3;
+const ALIKE = 3;
+const MIN_ALIKE = 0.3; // 결과가 비더라도 엉뚱한 문장을 덜 보여 주려고 높게 잡는다
+const ALIKE_SENTENCES = 3000;
 
 export interface Memory {
   story: string;
@@ -19,6 +23,8 @@ export interface Memory {
   text: string;
   emotions: string[];
 }
+
+const emotionsOf = (mentions: Mention[] = []) => [...new Set(mentions.filter((m) => m.type === 'emotion').map((m) => m.label))];
 
 export async function rankMemories(query: string, found: (Memory & { input: string })[]): Promise<Memory[]> {
   if (!found.length) return [];
@@ -29,6 +35,20 @@ export async function rankMemories(query: string, found: (Memory & { input: stri
     const { story, title, text, emotions } = found[index];
     return { story, title, text, emotions };
   });
+}
+
+// 임베딩은 서로 다 비슷하게 나와, 모든 문장의 평균을 빼야 무엇이 더 가까운지 드러난다
+export function closestTo(target: number, vectors: number[][]): number[] {
+  const mean = vectors[target].map((_, d) => vectors.reduce((sum, v) => sum + v[d], 0) / vectors.length);
+  const centered = vectors.map((v) => v.map((x, d) => x - mean[d]));
+  const dot = (a: number[], b: number[]) => a.reduce((sum, x, d) => sum + x * b[d], 0);
+  const cosine = (v: number[]) => dot(centered[target], v) / Math.sqrt(dot(centered[target], centered[target]) * dot(v, v));
+  return centered
+    .map((v, index) => ({ index, score: cosine(v) }))
+    .filter(({ index, score }) => index !== target && score >= MIN_ALIKE)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, ALIKE)
+    .map(({ index }) => index);
 }
 
 async function takeSearch(user: SessionUser): Promise<'ok' | 'signed-out' | 'off' | 'limit'> {
@@ -67,11 +87,49 @@ export async function searchMemories(
       story: r.get('id').slice(user.id.length + 1),
       title: r.get('title'),
       text,
-      emotions: [...new Set((readings.get(text) ?? []).filter((m) => m.type === 'emotion').map((m) => m.label))],
+      emotions: emotionsOf(readings.get(text)),
       input: embedInput(text, readings.get(text)),
     }));
   });
   return { results: await rankMemories(query, found), limited: embedded.limited };
+}
+
+// 별이 나온 문장과 가까운 다른 문장. 저장한 임베딩끼리 견주므로 이미 보낸 문장을 다시 보내지 않고, 검색 횟수도 쓰지 않는다
+export async function alikeMemories(
+  user: SessionUser, from: { story: string; text: string }, readingsVersion: string,
+): Promise<{ results: Memory[]; limited: boolean } | 'signed-out' | 'off'> {
+  const embedded = await embedStories(user, readingsVersion);
+  if (!embedded) return 'signed-out';
+  if (embedded === 'off') return 'off';
+  const storyId = `${user.id}:${from.story}`;
+  // shortcut: 문장을 모두 가져와 견준다. ALIKE_SENTENCES보다 많이 쓰는 사용자가 생기면 평균을 저장해 두고 DB에서 고른다
+  const [stories, sentences] = await read(async (tx) => [
+    await tx.run('MATCH (:User {id: $userId})-[:OWNS]->(story:Story) RETURN story.id AS id, story.title AS title, story.aiReadings AS readings', { userId: user.id }),
+    await tx.run(
+      `MATCH (:User {id: $userId})-[:OWNS]->(story:Story)-[:CONTAINS]->(s:Sentence)
+       WHERE s.embedding IS NOT NULL
+       RETURN story.id AS id, s.text AS text, s.embedding AS embedding
+       ORDER BY story.id = $storyId DESC, story.updatedAt DESC LIMIT ${ALIKE_SENTENCES}`,
+      { userId: user.id, storyId },
+    ),
+  ]);
+  const about = new Map(stories.records.map((r) => [r.get('id'), { title: r.get('title'), readings: parseReadings(r.get('readings'), readingsVersion) }]));
+  // 한 이야기에 똑같이 쓴 문장은 하나만 남긴다. 임베딩까지 읽는 질의에서 묶으면 훨씬 느리다
+  const unique = new Map(sentences.records.map((r) => [`${r.get('id')}\n${r.get('text')}`, r]));
+  const all = [...unique.values()].flatMap((r) => {
+    const story = about.get(r.get('id'));
+    const text: string = r.get('text');
+    if (!story) return [];
+    return [{ story: r.get('id').slice(user.id.length + 1), title: story.title, text, embedding: r.get('embedding') as number[], emotions: emotionsOf(story.readings.get(text)) }];
+  });
+  const target = all.find((s) => s.story === from.story && s.text === from.text);
+  if (!target) return { results: [], limited: embedded.limited };
+  const others = [target, ...all.filter((s) => s.text !== from.text)]; // 다른 이야기에 똑같이 쓴 문장도 뺀다
+  const results = closestTo(0, others.map((s) => s.embedding)).map((i) => {
+    const { story, title, text, emotions } = others[i];
+    return { story, title, text, emotions };
+  });
+  return { results, limited: embedded.limited };
 }
 
 const endsWithConsonant = (word: string) => {

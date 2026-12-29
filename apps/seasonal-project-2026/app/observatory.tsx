@@ -317,6 +317,7 @@ export default function Observatory() {
                 <button id="search-close" type="button" className="ask-close" aria-label="기억 찾기 닫기">
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
                 </button>
+                <p id="search-about" className="ask-about" hidden><b>관련 기억</b> <q id="search-from"></q></p>
                 <p id="search-status" className="ask-status" role="status"></p>
                 <div id="search-hint">
                   <div id="search-examples" className="ask-examples" role="group" aria-label="예시 질문"></div>
