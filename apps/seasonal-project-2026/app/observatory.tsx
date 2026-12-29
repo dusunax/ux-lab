@@ -309,14 +309,14 @@ export default function Observatory() {
               <form id="search-form" className="ask-form" role="search">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2c.6 3.4 1.6 4.4 5 5-3.4.6-4.4 1.6-5 5-.6-3.4-1.6-4.4-5-5 3.4-.6 4.4-1.6 5-5zM13 10.5c.3 1.5.7 1.9 2.2 2.2-1.5.3-1.9.7-2.2 2.2-.3-1.5-.7-1.9-2.2-2.2 1.5-.3 1.9-.7 2.2-2.2z" /></svg>
                 <input id="search-input" type="text" maxLength={100} aria-label="별들에게 물어보기" aria-describedby="search-note" placeholder="별들에게 물어보세요" autoComplete="off" enterKeyHint="search" />
+                <button id="search-close" type="button" aria-label="지우고 닫기">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+                </button>
                 <button id="search-submit" type="submit" aria-label="물어보기">
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
                 </button>
               </form>
               <div id="search-pop" className="ask-pop" hidden>
-                <button id="search-close" type="button" className="ask-close" aria-label="기억 찾기 닫기">
-                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
-                </button>
                 <p id="search-about" className="ask-about" hidden><b>관련 기억</b> <q id="search-from"></q></p>
                 <p id="search-status" className="ask-status" role="status"></p>
                 <div id="search-hint">

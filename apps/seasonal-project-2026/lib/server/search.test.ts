@@ -9,10 +9,15 @@ const scored = (scores: number[]) => vi.stubGlobal('fetch', vi.fn(async () => Re
 })));
 
 test('뜻이 가까운 순서로 여덟 개만 돌려준다', async () => {
-  scored([0.1, 0.9, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.05]);
+  scored([0.81, 0.9, 0.82, 0.83, 0.84, 0.85, 0.86, 0.87, 0.88, 0.8]);
   const ranked = await rankMemories('검색어', found);
   expect(ranked[0]).toEqual({ story: 's', title: '여행', text: '문장 1', emotions: ['뿌듯함'] });
   expect(ranked.map((r) => r.text)).toEqual([1, 8, 7, 6, 5, 4, 3, 2].map((i) => `문장 ${i}`));
+});
+
+test('1위보다 점수가 많이 낮은 문장은 뺀다', async () => {
+  scored([0.4, 0.29, 0.27, 0.1]);
+  expect((await rankMemories('검색어', found)).map((r) => r.text)).toEqual(['문장 0', '문장 1']);
 });
 
 test('가장 가까운 문장도 기준에 못 미치면 비운다', async () => {
