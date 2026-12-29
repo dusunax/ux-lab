@@ -47,9 +47,22 @@ export default function Observatory() {
                 <span id="story-btn-hint" className="sr-only">이야기 목록 열기</span>
                 <div id="story-menu" className="story-menu" popover="auto" role="dialog" aria-label="이야기">
                   <ul id="story-list"></ul>
-                  <button id="story-new" type="button">새 이야기</button>
-                  <button id="story-rename" type="button">제목 바꾸기</button>
-                  <button id="story-delete" type="button">이야기 삭제</button>
+                  <button id="story-new" type="button" className="story-new">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                    새 이야기
+                  </button>
+                  <div id="story-tools" className="story-tools">
+                    <button id="story-rename" type="button" aria-label="제목 바꾸기">
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.7-2.8L10.9 3l2.1 2.1-7.2 7.2z" /></svg>
+                    </button>
+                    <button id="story-delete" type="button" aria-label="이야기 삭제">
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5" /></svg>
+                    </button>
+                  </div>
+                  <form id="story-form" className="story-form" hidden>
+                    <input id="story-title-input" type="text" pattern=".*\S.*" required autoComplete="off" spellCheck={false} />
+                    <button id="story-form-ok"></button>
+                  </form>
                 </div>
               </div>
               <label className="sr-only" htmlFor="journal">올해 회고</label>
@@ -78,17 +91,6 @@ export default function Observatory() {
                   <div className="confirm-actions">
                     <button value="cancel" className="ghost" autoFocus>취소</button>
                     <button id="confirm-ok" value="ok" className="danger"></button>
-                  </div>
-                </form>
-              </dialog>
-              <dialog id="story-dialog" className="confirm" aria-labelledby="story-dialog-title">
-                <form method="dialog">
-                  <h2 id="story-dialog-title"></h2>
-                  <input id="story-title-input" type="text" className="story-title-input" aria-label="제목" aria-describedby="story-title-hint" pattern=".*\S.*" required autoComplete="off" spellCheck={false} />
-                  <p id="story-title-hint">10자까지 쓸 수 있어요. 밤하늘 가운데에도 보여요.</p>
-                  <div className="confirm-actions">
-                    <button type="button" value="cancel" className="ghost" id="story-dialog-cancel">취소</button>
-                    <button id="story-dialog-ok" value="ok"></button>
                   </div>
                 </form>
               </dialog>
