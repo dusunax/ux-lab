@@ -593,6 +593,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   font: 16px var(--font-ui); /* 16px보다 작으면 iOS가 화면을 확대한다 */
   text-overflow: ellipsis;
 }
+.ask-form input:placeholder-shown { padding-right: 2.75rem; }
 .ask-form input::placeholder { color: rgba(241, 236, 226, 0.6); }
 .ask-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 26px rgba(240, 214, 143, 0.28); }
 .ask button { cursor: pointer; }
