@@ -108,7 +108,7 @@ export function initStories({ onPick, onCreate, onRename, onDelete }: StoriesOpt
   });
 
   function place() {
-    const view = window.visualViewport;
+    const view = window.visualViewport?.scale === 1 ? window.visualViewport : null; // 확대했을 때는 키보드가 아니다
     const top = view?.offsetTop ?? 0;
     const { left, bottom } = openButton.getBoundingClientRect();
     const placed = placeMenu(bottom, { top, bottom: top + (view?.height ?? window.innerHeight) });
