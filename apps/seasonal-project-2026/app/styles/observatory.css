@@ -584,7 +584,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .ask-form input {
   width: 100%;
   height: 38px;
-  padding: 0 2.75rem 0 2.5rem;
+  padding: 0 5.25rem 0 2.5rem;
   border: 1px solid rgba(240, 214, 143, 0.45);
   border-radius: 999px;
   background: rgba(8, 10, 20, 0.85);
@@ -599,6 +599,9 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 #search-submit { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #1b1a18; }
 #search-submit:disabled { opacity: 0.4; }
 .ask-form input:placeholder-shown ~ #search-submit { display: none; }
+#search-close { position: absolute; right: 45px; top: 3px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--star); }
+.ask-form input:placeholder-shown ~ #search-close { right: 5px; }
+.ask:has(.ask-pop[hidden]) #search-close { display: none; }
 .ask button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ask-pop {
   position: absolute;
@@ -613,7 +616,6 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   border-radius: 12px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
 }
-.ask-close { position: sticky; top: 0; z-index: 1; float: right; display: grid; place-items: center; width: 32px; height: 32px; margin-left: 0.3rem; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 10, 20, 0.94); color: var(--star); }
 .ask-about { margin: 0; padding: 0.35rem 0.6rem; font-size: 0.82rem; line-height: 1.6; }
 .ask-about[hidden] { display: none; }
 .ask-about b { margin-right: 0.4em; font: 400 0.7rem var(--font-mono); color: var(--accent); }
@@ -624,6 +626,8 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .ask-examples button:hover { border-color: var(--accent); color: var(--accent); }
 .ask-note { margin: 0.4rem 0.6rem 0.2rem; font-size: 0.76rem; line-height: 1.6; color: rgba(241, 236, 226, 0.6); }
 .ask .clist-pick { border-radius: 6px; }
+.ask-more { width: 100%; padding: 0.5rem 0.6rem; border: 0; border-radius: 6px; background: none; color: var(--accent); font: 0.8rem/1.5 var(--font-ui); text-align: left; }
+.ask-more:hover { background: rgba(242, 205, 115, 0.08); }
 .ask-text { font-size: 0.86rem; line-height: 1.5; }
 .ask-feel { margin-left: 0.6em; color: var(--emotion); }
 .clist-pick[aria-current] { background: rgba(242, 205, 115, 0.14); }

@@ -10,6 +10,7 @@ interface Memory {
 
 export type SearchResult = { results: Memory[]; limited: boolean } | 'signed-out' | 'limit' | 'failed';
 
+const FIRST = 3; // 처음에 보여 주는 문장 수
 const TIMEOUT_MS = 60000; // 글이 많으면 첫 검색이 오래 걸린다
 
 const MESSAGES = {
@@ -105,6 +106,20 @@ export function initSearch({ getAccount, search, searchAlike, onPick, onWait, on
     });
     return create('li', {}, [pick]);
   }
+  function showResults(results: Memory[]) {
+    items.replaceChildren(...results.slice(0, FIRST).map(resultButton));
+    const rest = results.slice(FIRST);
+    if (!rest.length) return;
+    const more = create('button', { className: 'ask-more', text: `${rest.length}개 더 보기` });
+    more.type = 'button';
+    const row = create('li', {}, [more]);
+    more.addEventListener('click', () => {
+      const shown = rest.map(resultButton);
+      row.replaceWith(...shown);
+      shown[0].querySelector('button')?.focus(); // 누른 버튼이 없어진다
+    });
+    items.append(row);
+  }
   // 마우스를 떼면 창이 줄어 고른 문장이 밀려날 수 있다
   pop.addEventListener('mouseleave', () => items.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }));
   const unmark = () => items.querySelector('[aria-current]')?.removeAttribute('aria-current');
@@ -134,7 +149,7 @@ export function initSearch({ getAccount, search, searchAlike, onPick, onWait, on
   }
   function close() {
     if (pop.hidden) return;
-    const hadFocus = pop.contains(document.activeElement);
+    const hadFocus = document.activeElement !== input && bar.contains(document.activeElement);
     pop.hidden = true;
     unmark();
     if (hadFocus) {
@@ -182,7 +197,7 @@ export function initSearch({ getAccount, search, searchAlike, onPick, onWait, on
       status.textContent = found === 'signed-out' ? '' : MESSAGES[found];
       return;
     }
-    items.replaceChildren(...found.results.map(resultButton));
+    showResults(found.results);
     hint.hidden = found.results.length > 0;
     if (found.limited) status.textContent = MESSAGES.limited;
     else status.textContent = found.results.length ? '' : empty;
@@ -206,10 +221,7 @@ export function initSearch({ getAccount, search, searchAlike, onPick, onWait, on
   }
 
   for (const type of ['focus', 'click', 'input']) input.addEventListener(type, open);
-  $('#search-close').addEventListener('click', () => {
-    if (!submit.disabled) clear();
-    close();
-  });
+  $('#search-close').addEventListener('click', reset);
   document.addEventListener('pointerdown', (event) => {
     // 찾은 문장이 있으면 밤하늘과 일지를 보는 동안 그대로 둔다
     if (!items.childElementCount && !submit.disabled && !bar.contains(event.target as Node)) close();
