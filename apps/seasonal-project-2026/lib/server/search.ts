@@ -11,6 +11,7 @@ const RERANK_MODEL = 'cohere/rerank-5-pro';
 const CANDIDATES = 20;
 const RESULTS = 8;
 const MIN_SCORE = 0.07; // 1위가 이보다 낮으면 찾는 내용이 없는 것으로 본다
+const MIN_OF_TOP = 0.7; // 질문마다 점수의 크기가 달라 1위와 견줘 거른다
 const DAILY_SEARCHES = 100;
 const EXAMPLES = 3;
 const ALIKE = 3;
@@ -30,8 +31,9 @@ export async function rankMemories(query: string, found: (Memory & { input: stri
   if (!found.length) return [];
   const { results } = await callOpenRouter('rerank', { model: RERANK_MODEL, query, documents: found.map((f) => f.input) });
   const ranked = (results as { index: number; relevance_score: number }[]).sort((a, b) => b.relevance_score - a.relevance_score);
-  if (!(ranked[0]?.relevance_score >= MIN_SCORE)) return [];
-  return ranked.slice(0, RESULTS).map(({ index }) => {
+  const top = ranked[0]?.relevance_score;
+  if (!(top >= MIN_SCORE)) return [];
+  return ranked.filter((r) => r.relevance_score >= top * MIN_OF_TOP).slice(0, RESULTS).map(({ index }) => {
     const { story, title, text, emotions } = found[index];
     return { story, title, text, emotions };
   });
