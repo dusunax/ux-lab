@@ -14,7 +14,7 @@ const MIN_SCORE = 0.07; // 1위가 이보다 낮으면 찾는 내용이 없는 �
 const DAILY_SEARCHES = 100;
 const EXAMPLES = 3;
 const ALIKE = 3;
-const MIN_ALIKE = 0.2; // 이보다 멀면 관련 기억으로 보지 않는다
+const MIN_ALIKE = 0.3; // 결과가 비더라도 엉뚱한 문장을 덜 보여 주려고 높게 잡는다
 const ALIKE_SENTENCES = 3000;
 
 export interface Memory {

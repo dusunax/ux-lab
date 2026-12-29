@@ -53,6 +53,12 @@ test('세 개까지만 고르고, 고른 문장과 같은 자리는 뺀다', () 
   expect(closestTo(0, [...near, ...near.map(([, x, y]) => vector(-x, -y))])).toEqual([1, 2, 3]);
 });
 
+test('조금만 비슷한 문장은 고르지 않는다', () => {
+  // 평균이 0이라 첫 문장과의 코사인이 그대로 0.28이다
+  const weak = [vector(1, 0), vector(0.28, 0.96), vector(-1, 0), vector(-0.28, -0.96)];
+  expect(closestTo(0, weak)).toEqual([]);
+});
+
 test('견줄 문장이 없으면 비운다', () => {
   expect(closestTo(0, [vector(1, 0)])).toEqual([]);
   expect(closestTo(0, [vector(1, 0), vector(1, 0)])).toEqual([]);
