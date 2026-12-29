@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/">밤하늘로 돌아가기</a>
         <h1>개인정보처리방침</h1>
-        <p className="privacy-date">2026년 12월 28일부터 적용돼요.</p>
+        <p className="privacy-date">2026년 12월 29일부터 적용돼요.</p>
 
         <h2>로그인하지 않았을 때</h2>
         <p>글과 밤하늘 가운데 글자, 직접 고른 별 종류, 별자리는 지금 쓰는 브라우저에만 저장돼요.</p>
@@ -42,7 +42,8 @@ export default function PrivacyPage() {
           <li>글을 OpenRouter를 거쳐 외부 AI 회사에 보내요. 회사는 그때그때 다르고 해외에 있을 수 있어요.</li>
           <li>계정 번호와 유저네임은 보내지 않아요. 글에 적은 이름이나 내용은 그대로 전달돼요.</li>
           <li>글을 보관하지 않는 회사만 쓰도록 요청해요. 다만 아동 성착취물로 의심되는 내용은 OpenRouter가 보관할 수 있어요.</li>
-          <li>켠 시각, 사용한 날짜와 문장 수, 분석 결과를 계정에 저장해요. 사용 기록과 분석 결과는 꺼도 남고, 계정을 삭제하면 모두 지워져요.</li>
+          <li>별들에게 물어보면 질문과 모든 이야기의 글도 같은 방식으로 보내요. 물어볼 때만 보내고, 질문은 저장하지 않아요.</li>
+          <li>켠 시각, 사용한 날짜와 문장 수, 검색 횟수, 분석 결과, 문장의 뜻을 숫자로 바꾼 값을 계정에 저장해요. 꺼도 남고, 계정을 삭제하면 모두 지워져요.</li>
           <li>사용한 사람 수와 요청 수 같은 하루 합계는 계정을 삭제해도 남아요. 누가 무슨 글을 썼는지는 남기지 않아요.</li>
         </ul>
 
@@ -51,7 +52,7 @@ export default function PrivacyPage() {
           <li>Google: 로그인, 글꼴</li>
           <li>Neo4j AuraDB: 로그인한 사용자의 정보 저장</li>
           <li>Vercel: 앱 운영, 방문 통계</li>
-          <li>OpenRouter: AI 분석을 켰을 때 글을 AI로 전달</li>
+          <li>OpenRouter: AI 분석을 켰을 때 글과 질문을 AI로 전달</li>
         </ul>
         <p>접속할 때 IP 주소와 브라우저 정보가 Google과 Vercel에 전달될 수 있어요. 글은 광고에 쓰지 않아요.</p>
 

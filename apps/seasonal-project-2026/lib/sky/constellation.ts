@@ -66,6 +66,8 @@ export interface Constellation {
   select(id: string | null): void;
   // 고르지 않고 이 별들만 밝힌다. 비우면 고른 별로 돌아간다
   light(ids: readonly string[]): void;
+  // 답을 기다리는 동안 모든 별을 성운으로 바꾼다
+  wait(on: boolean): void;
   setConstellations(records: readonly ConstellationRecord[]): void;
   membersOf(anchor: string): string[] | null;
 }
@@ -143,9 +145,16 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     paintLit(id ? neighborsOf(id) : null, (s, t) => s === id || t === id);
   }
 
+  let lightIds: readonly string[] = [];
   function light(ids: readonly string[]) {
-    if (!ids.length) return highlight(selected);
-    const lit = new Set(ids);
+    lightIds = ids;
+    rest();
+  }
+
+  // 별에 마우스를 올리지 않았을 때의 밝기
+  function rest() {
+    if (!lightIds.length) return highlight(selected);
+    const lit = new Set(lightIds);
     paintLit(lit, (s, t) => lit.has(s) && lit.has(t));
     labelEls.forEach((label) => label.classList.remove('lit')); // 한꺼번에 뜨면 별 이름을 가린다
   }
@@ -167,6 +176,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
 
   function select(id: string | null) {
     selected = id;
+    lightIds = [];
     nodes.forEach((n) => n.el.classList.toggle('selected', n.id === id));
     highlight(id);
     onSelect(id ? nodes.get(id) ?? null : null, id ? [...neighborsOf(id)].filter((x) => x !== id) : []);
@@ -180,7 +190,7 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
 
   function bindNode(node: StarNode) {
     node.el.addEventListener('pointerenter', () => { if (!drag) highlight(node.id); });
-    node.el.addEventListener('pointerleave', () => { if (!drag) highlight(selected); });
+    node.el.addEventListener('pointerleave', () => { if (!drag) rest(); });
     node.el.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -506,9 +516,20 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     });
   }
 
+  let formingIds: ReadonlySet<string> = new Set();
+  let waiting = false;
+  function paintForming() {
+    nodes.forEach((n) => n.el.classList.toggle('forming', waiting || formingIds.has(n.id)));
+  }
+  function wait(on: boolean) {
+    waiting = on;
+    paintForming();
+  }
+
   function update(data: Graph, forming: ReadonlySet<string>) {
     syncNodes(data);
-    nodes.forEach((n) => n.el.classList.toggle('forming', forming.has(n.id)));
+    formingIds = forming;
+    paintForming();
     markMonths();
     syncEdges(data);
     paintNames();
@@ -532,5 +553,5 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     return nodes.has(anchor) ? [...neighborsOf(anchor)] : null;
   }
 
-  return { update, settle, select, light, setConstellations, membersOf };
+  return { update, settle, select, light, wait, setConstellations, membersOf };
 }

@@ -33,15 +33,19 @@ export function pickStale(sentences: StoredSentence[], readings: Readings) {
   });
 }
 
-export async function embed(inputs: string[], inputType: 'search_document' | 'search_query'): Promise<number[][]> {
-  const response = await fetch('https://openrouter.ai/api/v1/embeddings', {
+export async function callOpenRouter(path: 'embeddings' | 'rerank', body: object) {
+  const response = await fetch(`https://openrouter.ai/api/v1/${path}`, {
     method: 'POST',
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },
-    body: JSON.stringify({ model: MODEL, input: inputs, dimensions: DIMENSIONS, input_type: inputType, provider: { zdr: true } }), // 글을 보관하지 않는 제공처만 쓴다
+    body: JSON.stringify({ ...body, provider: { zdr: true } }), // 글을 보관하지 않는 제공처만 쓴다
   });
-  if (!response.ok) throw new Error(`임베딩 요청 실패: ${response.status}`);
-  const { data } = await response.json();
+  if (!response.ok) throw new Error(`${path} 요청 실패: ${response.status}`);
+  return response.json();
+}
+
+export async function embed(inputs: string[], inputType: 'search_document' | 'search_query'): Promise<number[][]> {
+  const { data } = await callOpenRouter('embeddings', { model: MODEL, input: inputs, dimensions: DIMENSIONS, input_type: inputType });
   const vectors: unknown[] = inputs.map((_, i) => data?.find((d: { index: number }) => d.index === i)?.embedding);
   if (!vectors.every((v): v is number[] => Array.isArray(v) && v.length === DIMENSIONS && v.every(Number.isFinite))) {
     throw new Error('임베딩 응답의 모양이 다르다.');

@@ -224,7 +224,7 @@ export default function Observatory() {
                     AI 분석
                     <input id="ai-on" type="checkbox" role="switch" aria-describedby="ai-note" />
                   </label>
-                  <p id="ai-note">켜면 글을 외부 AI에 보내 감정과 관계를 더 자세히 찾아요. 언제든 끌 수 있고, 끄면 더 보내지 않아요.</p>
+                  <p id="ai-note">켜면 글을 외부 AI에 보내 감정과 관계를 더 자세히 찾고, 뜻이 비슷한 기억도 찾을 수 있어요. 언제든 끌 수 있고, 끄면 더 보내지 않아요.</p>
                   <div id="ai-usage" className="ai-usage" hidden>
                     <svg viewBox="0 0 20 20" aria-hidden="true">
                       <circle cx="10" cy="10" r="8" />
@@ -303,6 +303,27 @@ export default function Observatory() {
               </header>
               <ul id="clist-items" className="clist-items"></ul>
               <p id="clist-empty" className="clist-empty">아직 이름 지은 별자리가 없어요.<br />별을 골라 상세 패널에서 이름을 지을 수 있어요.</p>
+            </section>
+            {/* AI 분석을 켠 계정에만 보인다 */}
+            <section id="search" className="ask" aria-label="기억 찾기" hidden>
+              <form id="search-form" className="ask-form" role="search">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2c.6 3.4 1.6 4.4 5 5-3.4.6-4.4 1.6-5 5-.6-3.4-1.6-4.4-5-5 3.4-.6 4.4-1.6 5-5zM13 10.5c.3 1.5.7 1.9 2.2 2.2-1.5.3-1.9.7-2.2 2.2-.3-1.5-.7-1.9-2.2-2.2 1.5-.3 1.9-.7 2.2-2.2z" /></svg>
+                <input id="search-input" type="text" maxLength={100} aria-label="별들에게 물어보기" aria-describedby="search-note" placeholder="별들에게 물어보세요" autoComplete="off" enterKeyHint="search" />
+                <button id="search-submit" type="submit" aria-label="물어보기">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
+                </button>
+              </form>
+              <div id="search-pop" className="ask-pop" hidden>
+                <button id="search-close" type="button" className="ask-close" aria-label="기억 찾기 닫기">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+                </button>
+                <p id="search-status" className="ask-status" role="status"></p>
+                <div id="search-hint">
+                  <div id="search-examples" className="ask-examples" role="group" aria-label="예시 질문"></div>
+                  <p id="search-note" className="ask-note">모든 이야기에서 비슷한 문장을 찾아요. 물어보면 질문과 글을 외부 AI에 보내요.</p>
+                </div>
+                <ul id="search-items" className="clist-items"></ul>
+              </div>
             </section>
             {/* 지운 별자리 알림. 스크린 리더가 읽도록 자리는 늘 두고, 내용은 lib/ui/cleanupNotice.ts가 채운다 */}
             <div id="cleanup-notice" role="status"></div>
