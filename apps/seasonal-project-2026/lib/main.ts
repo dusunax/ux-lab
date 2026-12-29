@@ -306,8 +306,7 @@ export function startApp() {
     waitForQuiet(); // 종류를 비울 때 이전 글의 별이 새 글의 별로 남지 않게 먼저 멈춘다
     setStarTypes([]);
     refresh();
-    search.reset();
-    forgetExamples();
+    clearSearch();
     void saveAll(); // 다음 예시 질문을 지운 글로 만들지 않게 바로 저장한다
     input.focus();
   }
@@ -774,6 +773,11 @@ export function startApp() {
 
   // 계정에 이어진 글만 찾을 수 있다
   const showSearch = () => search.setEnabled(Boolean(remote && aiStatus.enabled && aiStatus.on));
+  // 지운 글의 문장과 예시 질문이 남지 않게 한다
+  function clearSearch() {
+    search.reset();
+    forgetExamples();
+  }
   function showSignedOut() {
     showSearch();
     forgetExamples();
@@ -841,6 +845,7 @@ export function startApp() {
     if (result !== 'ok') return ACCOUNT_MESSAGES.storyDeleteFailed;
     detach();
     clearUnsynced();
+    clearSearch();
     return (await connectAccount()) ? null : ACCOUNT_MESSAGES.loadFailed;
   }
 

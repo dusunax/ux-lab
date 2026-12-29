@@ -624,9 +624,9 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .ask-text { font-size: 0.86rem; line-height: 1.5; }
 .ask-feel { margin-left: 0.6em; color: var(--emotion); }
 .clist-pick[aria-current] { background: rgba(242, 205, 115, 0.14); }
-/* 고른 별이 보이게 줄이고, 마우스를 올리면 다시 펼친다 */
-.ask-pop:has([aria-current]) { max-height: 4.4rem; }
-@media (hover: hover) { .ask-pop:has([aria-current]):hover { max-height: 22rem; } }
+/* 고른 별이 보이게 줄이고, 마우스를 올리면 다시 펼친다. 별이 없다고 안내할 때는 줄이지 않는다 */
+.ask-pop:has(.ask-status:empty):has([aria-current]) { max-height: 4.4rem; }
+@media (hover: hover) { .ask-pop:has(.ask-status:empty):has([aria-current]):hover { max-height: 22rem; } }
 .sky-wrap:fullscreen { width: 100vw; height: 100vh; }
 
 /* 렌즈 바깥은 경통 안쪽처럼 어둡게 */
@@ -1064,6 +1064,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
     .sky-wrap .legend { top: 5.25rem; left: 1rem; right: 1.5rem; justify-content: flex-start; margin-right: 0 !important; }
   }
   .sky-wrap:has(.ask:not([hidden])) .legend { top: 5.25rem; left: 1rem; right: 1.5rem; justify-content: flex-start; margin-right: 0; }
+  @container sky (max-width: 520px) {
+    .ask { top: 7rem; left: 1rem; right: 1.5rem; width: auto; }
+    .sky-wrap:has(.ask:not([hidden])) .legend { top: 10.25rem; }
+  }
 }
 
 @media (max-width: 820px) {

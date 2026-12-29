@@ -100,6 +100,8 @@ export function initSearch({ getAccount, search, onPick, onWait, onOpen, onClose
     });
     return create('li', {}, [pick]);
   }
+  // 마우스를 떼면 창이 줄어 고른 문장이 밀려날 수 있다
+  pop.addEventListener('mouseleave', () => items.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }));
   const unmark = () => items.querySelector('[aria-current]')?.removeAttribute('aria-current');
 
   async function showExamples() {
@@ -158,6 +160,7 @@ export function initSearch({ getAccount, search, onPick, onWait, onOpen, onClose
     open();
     onClose(); // 앞에서 고른 문장의 강조를 끈다
     submit.disabled = true;
+    if (matchMedia('(pointer: coarse)').matches) input.blur(); // 화면 키보드가 결과를 가리지 않게 닫는다
     dropped = false;
     items.replaceChildren();
     hint.hidden = true;
