@@ -103,19 +103,24 @@ export async function alikeMemories(
   if (embedded === 'off') return 'off';
   const storyId = `${user.id}:${from.story}`;
   // shortcut: 문장을 모두 가져와 견준다. ALIKE_SENTENCES보다 많이 쓰는 사용자가 생기면 평균을 저장해 두고 DB에서 고른다
-  const stored = await read((tx) => tx.run(
-    `MATCH (:User {id: $userId})-[:OWNS]->(story:Story)-[:CONTAINS]->(s:Sentence)
-     WHERE s.embedding IS NOT NULL
-     WITH story, s ORDER BY story.id = $storyId DESC, story.updatedAt DESC LIMIT ${ALIKE_SENTENCES}
-     WITH story, s.text AS text, head(collect(s.embedding)) AS embedding
-     RETURN story.id AS id, story.title AS title, story.aiReadings AS readings, collect({text: text, embedding: embedding}) AS sentences`,
-    { userId: user.id, storyId },
-  ));
-  const all = stored.records.flatMap((r) => {
-    const readings = parseReadings(r.get('readings'), readingsVersion);
-    return (r.get('sentences') as { text: string; embedding: number[] }[]).map(({ text, embedding }) => ({
-      story: r.get('id').slice(user.id.length + 1), title: r.get('title'), text, embedding, emotions: emotionsOf(readings.get(text)),
-    }));
+  const [stories, sentences] = await read(async (tx) => [
+    await tx.run('MATCH (:User {id: $userId})-[:OWNS]->(story:Story) RETURN story.id AS id, story.title AS title, story.aiReadings AS readings', { userId: user.id }),
+    await tx.run(
+      `MATCH (:User {id: $userId})-[:OWNS]->(story:Story)-[:CONTAINS]->(s:Sentence)
+       WHERE s.embedding IS NOT NULL
+       RETURN story.id AS id, s.text AS text, s.embedding AS embedding
+       ORDER BY story.id = $storyId DESC, story.updatedAt DESC LIMIT ${ALIKE_SENTENCES}`,
+      { userId: user.id, storyId },
+    ),
+  ]);
+  const about = new Map(stories.records.map((r) => [r.get('id'), { title: r.get('title'), readings: parseReadings(r.get('readings'), readingsVersion) }]));
+  // 한 이야기에 똑같이 쓴 문장은 하나만 남긴다. 임베딩까지 읽는 질의에서 묶으면 훨씬 느리다
+  const unique = new Map(sentences.records.map((r) => [`${r.get('id')}\n${r.get('text')}`, r]));
+  const all = [...unique.values()].flatMap((r) => {
+    const story = about.get(r.get('id'));
+    const text: string = r.get('text');
+    if (!story) return [];
+    return [{ story: r.get('id').slice(user.id.length + 1), title: story.title, text, embedding: r.get('embedding') as number[], emotions: emotionsOf(story.readings.get(text)) }];
   });
   const target = all.find((s) => s.story === from.story && s.text === from.text);
   if (!target) return { results: [], limited: embedded.limited };
