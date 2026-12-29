@@ -19,7 +19,7 @@ import { restoreText } from './model/restoreText';
 import { type ConstellationRecord, lostByEdit, readConstellations } from './model/constellations';
 import {
   changedElsewhere, clearUnsynced, createRemoteSync, createStory, deleteAccount, deleteStory, fetchRemote, hasUnsynced, markEdited,
-  markUnsynced, rememberCreated, type RemoteState, saveUsername,
+  markUnsynced, readStory, rememberCreated, type RemoteState, saveUsername,
 } from './model/remoteStore';
 import { readStarTypes, type StarTypes, withStarType, writeStarTypes } from './model/starTypes';
 import { DEFAULT_TITLE, titleForAdded } from './model/storyTitle';
@@ -537,7 +537,7 @@ export function startApp() {
       if (hasUnsynced()) {
         // 다른 탭이 못 올린 변경도 있을 수 있어, 이 탭의 값이 아니라 브라우저에 저장된 값을 올린다
         remote.adoptKnown();
-        remote.saveStory({ title: storedTitle(), text: readStored(STORAGE_KEYS.journal) ?? '', starTypes: readStarTypes() });
+        remote.saveStory(readStory());
         const stored = readConstellations();
         remote.saveConstellations(stored.writable ? stored.records : records);
       }

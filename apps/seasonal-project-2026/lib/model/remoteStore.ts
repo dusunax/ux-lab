@@ -2,7 +2,8 @@
 // 처음 열 때 무엇을 남길지는 syncDecision.ts가 정하고, 그다음부터는 바뀔 때마다 잠깐 기다렸다가 원격 저장소에도 쓴다.
 import type { ConstellationRecord } from './constellations';
 import { readStored, store, STORAGE_KEYS } from '../storage';
-import { parseStarTypes, type StarTypes } from './starTypes';
+import { parseStarTypes, readStarTypes, type StarTypes } from './starTypes';
+import { titleOrDefault } from './storyTitle';
 import type { Snapshot } from './syncDecision';
 import { newId } from './user';
 
@@ -147,6 +148,18 @@ export function hasUnsynced(): boolean {
   return readStored(STORAGE_KEYS.unsynced) === '1';
 }
 
+type StoryValues = Omit<Snapshot, 'constellations'>;
+
+// 브라우저에 저장된 이야기. 다른 탭에서 바꾼 값도 들어 있다
+export const readStory = (): StoryValues => ({
+  title: titleOrDefault(readStored(STORAGE_KEYS.target)),
+  text: readStored(STORAGE_KEYS.journal) ?? '',
+  starTypes: readStarTypes(),
+});
+
+const sameStory = (a: StoryValues, b: StoryValues) =>
+  a.title === b.title && a.text === b.text && JSON.stringify(a.starTypes) === JSON.stringify(b.starTypes);
+
 function debounced(send: () => Promise<Response>, label: string, onSaved: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let warned = false;
@@ -245,7 +258,7 @@ export function createRemoteSync({ account, story: storyId, versions, onSignedOu
     if (isCurrent()) store(STORAGE_KEYS.known, JSON.stringify(known));
   };
   storeKnown();
-  let values: Omit<Snapshot, 'constellations'> = { title: '', text: '', starTypes: [] };
+  let values = readStory();
   let records: readonly ConstellationRecord[] = [];
   let stopped = false;
   const requests = new Set<Promise<Response>>();
@@ -285,8 +298,9 @@ export function createRemoteSync({ account, story: storyId, versions, onSignedOu
   };
   let edited: string | null = null; // 올리는 값을 마지막으로 고친 때
   const settle = () => {
-    // 그 뒤 다른 탭에서 고친 글이 있으면 아직 다 올린 것이 아니다
-    if (story.saved && constellations.saved && isCurrent() && readStored(STORAGE_KEYS.edited) === edited) clearUnsynced();
+    if (!story.saved || !constellations.saved || !isCurrent()) return;
+    // 다른 탭에서 고친 값이 남아 있으면 아직 다 올린 것이 아니다. 그 뒤 이 탭에서도 고치면 고친 때가 같아지므로 값도 견준다
+    if (readStored(STORAGE_KEYS.edited) === edited && sameStory(values, readStory())) clearUnsynced();
   };
   const story = debounced(() => put('story', values), '이야기', settle);
   const constellations = debounced(() => put('constellations', { constellations: records }), '별자리', settle);
@@ -296,7 +310,7 @@ export function createRemoteSync({ account, story: storyId, versions, onSignedOu
     constellations.sendNow();
   });
   return {
-    saveStory(next: Omit<Snapshot, 'constellations'>) {
+    saveStory(next: StoryValues) {
       if (stopped) return;
       storeKnown(); // 다른 탭이 저장했어도, 이 글이 바탕으로 삼은 버전을 남긴다
       edited = readStored(STORAGE_KEYS.edited);

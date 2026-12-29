@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS, store } from '../storage';
-import { createRemoteSync, hasUnsynced, markUnsynced } from './remoteStore';
+import { createRemoteSync, hasUnsynced, markEdited, markUnsynced } from './remoteStore';
 
 type Send = (url: string, init: { body: string }) => Promise<{ ok: boolean; status: number }>;
 
@@ -11,6 +11,8 @@ function open(version: string, onSend = () => {}) {
   });
   vi.stubGlobal('fetch', send);
   store(STORAGE_KEYS.story, 'a');
+  store(STORAGE_KEYS.target, '제목');
+  store(STORAGE_KEYS.journal, '이어 쓴 글');
   const sync = createRemoteSync({
     account: 'me', story: 'a', versions: { story: version, constellations: version }, onSignedOut: vi.fn(), onChanged: vi.fn(),
   });
@@ -54,5 +56,21 @@ describe('createRemoteSync', () => {
     markUnsynced();
     await open('v0', () => store(STORAGE_KEYS.edited, '10:01')).sync.flush();
     expect(hasUnsynced()).toBe(true);
+  });
+
+  it('다른 탭에서 쓴 글이 남아 있으면, 그 뒤 이 탭에서 제목이나 별자리를 바꿔 저장해도 못 올린 표시를 남긴다', async () => {
+    const changes: ((sync: ReturnType<typeof open>['sync']) => void)[] = [
+      (sync) => sync.saveStory({ title: '새 제목', text: '이어 쓴 글', starTypes: [] }),
+      (sync) => sync.saveConstellations([]),
+    ];
+    for (const change of changes) {
+      const { sync } = open('v0');
+      await sync.flush();
+      store(STORAGE_KEYS.journal, '이어 쓴 글. 옆 탭에서 쓴 글');
+      markEdited();
+      change(sync);
+      await sync.flush();
+      expect(hasUnsynced()).toBe(true);
+    }
   });
 });
