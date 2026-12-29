@@ -1,6 +1,6 @@
 // 이야기 그래프 저장소(서버 전용). 모델:
 //   (:User {id, username, createdAt})-[:OWNS]->(:Story {id, title, text, starTypes, updatedAt, textVersion, constellationsVersion, aiReadings})
-//   (:Story)-[:CONTAINS {idx}]->(:Sentence {id, idx, text})-[:MENTIONS {surface, role}]->(:Entity {key, storyId, label, type, catalogId, month})
+//   (:Story)-[:CONTAINS {idx}]->(:Sentence {id, idx, text, embedding, embeddedAs})-[:MENTIONS {surface, role}]->(:Entity {key, storyId, label, type, catalogId, month})
 //   (:Story)-[:HAS_ENTITY]->(:Entity)-[:RELATES {type, predicate, sentenceId}]->(:Entity)
 //   (:Story)-[:HAS_CONSTELLATION]->(:Constellation {key, id, name, createdAt})-[:ANCHORED_AT|HAS_MEMBER]->(:Entity)
 // 함께 나온 말(공출현) 선은 저장하지 않는다. 같은 문장을 MENTIONS하는 두 개체를 세는 질의로 구한다.
@@ -124,7 +124,7 @@ export async function loadStory(userId: string, wanted: string | null): Promise<
   });
 }
 
-// 그 이야기의 문장·언급·관계를 지우고 다시 만든다. 별자리가 가리키는 개체는 남긴다.
+// 그 이야기의 문장·언급·관계를 지우고 다시 만든다. 내용이 같은 문장의 임베딩은 이어 쓴다. 별자리가 가리키는 개체는 남긴다.
 async function writeText(tx: ManagedTransaction, storyId: string, { title, text, starTypes }: StoryText, version: string) {
   const data = analyzeForStore(text, starTypes);
   await tx.run(
@@ -134,12 +134,18 @@ async function writeText(tx: ManagedTransaction, storyId: string, { title, text,
   );
   const readings = await loadReadingsJson(tx, storyId);
   if (readings) await storeReadingsJson(tx, storyId, pruneReadings(readings, data.sentences.map((s) => s.text)));
-  await tx.run('MATCH (:Story {id: $storyId})-[:CONTAINS]->(s:Sentence) DETACH DELETE s', { storyId });
   await tx.run('MATCH (:Story {id: $storyId})-[:HAS_ENTITY]->(:Entity)-[r:RELATES]->() DELETE r', { storyId });
   await tx.run(
     `MATCH (story:Story {id: $storyId})
+     OPTIONAL MATCH (story)-[:CONTAINS]->(old:Sentence)
+     WITH story, collect(old) AS olds,
+       collect(CASE WHEN old.embedding IS NOT NULL THEN old {.text, .embedding, .embeddedAs} END) AS kept
+     FOREACH (old IN olds | DETACH DELETE old)
+     WITH story, kept
      UNWIND $sentences AS s
-     CREATE (story)-[:CONTAINS {idx: toInteger(s.idx)}]->(:Sentence {id: $storyId + '#' + toString(toInteger(s.idx)), idx: toInteger(s.idx), text: s.text})`,
+     CREATE (story)-[:CONTAINS {idx: toInteger(s.idx)}]->(n:Sentence {id: $storyId + '#' + toString(toInteger(s.idx)), idx: toInteger(s.idx), text: s.text})
+     WITH n, head([k IN kept WHERE k.text = n.text]) AS same
+     SET n.embedding = same.embedding, n.embeddedAs = same.embeddedAs`,
     { storyId, sentences: data.sentences },
   );
   await tx.run(

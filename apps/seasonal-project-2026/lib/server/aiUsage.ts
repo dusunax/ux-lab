@@ -30,11 +30,11 @@ interface Quota {
   hitLimit: boolean; // 이번 요청으로 한도에 닿았다
 }
 
-export function takeQuota(date: string | null, sentences: number, today: string, wanted: number): Quota {
+export function takeQuota(date: string | null, sentences: number, today: string, wanted: number, limit = DAILY_SENTENCES): Quota {
   const before = date === today ? sentences : 0;
-  const granted = Math.max(0, Math.min(wanted, DAILY_SENTENCES - before));
+  const granted = Math.max(0, Math.min(wanted, limit - before));
   const used = before + granted;
-  return { granted, used, firstToday: granted > 0 && before === 0, hitLimit: granted > 0 && used === DAILY_SENTENCES };
+  return { granted, used, firstToday: granted > 0 && before === 0, hitLimit: granted > 0 && used === limit };
 }
 
 export type Reservation = Quota & {
@@ -44,7 +44,7 @@ export type Reservation = Quota & {
   limited: boolean; // 한도 때문에 보내지 못한 문장이 있다
 };
 
-async function isAiOn(tx: ManagedTransaction, userId: string): Promise<boolean> {
+export async function isAiOn(tx: ManagedTransaction, userId: string): Promise<boolean> {
   const result = await tx.run('MATCH (u:User {id: $userId}) RETURN u.aiOnAt IS NOT NULL AS isOn', { userId });
   return Boolean(result.records[0]?.get('isOn'));
 }
