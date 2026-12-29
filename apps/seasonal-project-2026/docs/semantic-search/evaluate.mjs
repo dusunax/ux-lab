@@ -37,18 +37,26 @@ const log = [];
 async function request(path, body, count) {
   const at = new Date().toISOString();
   const start = performance.now();
-  const response = await fetch(`https://openrouter.ai/api/v1/${path}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ ...body, provider: { zdr: true } }),
-    signal: AbortSignal.timeout(30000),
-  });
-  const data = await response.json();
+  let status;
+  let data;
+  try {
+    const response = await fetch(`https://openrouter.ai/api/v1/${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ...body, provider: { zdr: true } }),
+      signal: AbortSignal.timeout(30000),
+    });
+    status = response.status;
+    data = await response.json();
+  } catch (error) {
+    data = { error }; // 시간 초과나 JSON이 아닌 응답도 기록에 남긴다
+  }
+  const ok = Boolean(data.data ?? data.results);
   const ms = Math.round(performance.now() - start);
   const cost = data.usage?.cost ?? 0;
   spent += cost;
-  log.push({ at, model: body.model, count, status: response.status, ms, tokens: data.usage?.total_tokens, cost, provider: data.provider, error: data.error?.message });
-  if (!data.data && !data.results) throw new Error(`${response.status} ${data.error?.message ?? ''}`.slice(0, 200));
+  log.push({ at, model: body.model, count, ok, status, ms, tokens: data.usage?.total_tokens, cost, provider: data.provider, error: data.error?.message });
+  if (!ok) throw new Error(`${status ?? ''} ${data.error?.message ?? ''}`.trim().slice(0, 200));
   return data;
 }
 
@@ -113,6 +121,10 @@ results.push({ model: '글자 겹침', ...measure((q, s) => lexical(queries[q].q
 for (const [model, way = 'plain', { q = (t) => t, d = (t) => t, query = {}, document = {} } = {}] of CANDIDATES) {
   if (!new RegExp(only).test(`${model} ${way}`)) continue;
   if (spent > MAX_COST) { console.log('비용 한도에 닿아 멈춘다'); break; }
+  const fail = (error, text) => {
+    results.push({ model, way, text, error: error.message });
+    console.log(model, way, text ?? '', '실패', error.message);
+  };
   try {
     const asked = await embedAll(model, queries.map((item) => q(item.query)), query);
     const times = [];
@@ -120,7 +132,7 @@ for (const [model, way = 'plain', { q = (t) => t, d = (t) => t, query = {}, docu
       await embed(model, [q(queries[i].query)], query);
       times.push(log.at(-1).ms);
     }
-    await Promise.all(Object.entries(TEXTS).map(async ([text, inputs]) => {
+    const run = async (text, inputs) => {
       const docs = await embedAll(model, inputs.map(d), document);
       const result = { model, way, text, dimensions: docs[0].length, ...timing(times), ...measure((a, b) => cosine(asked[a], docs[b])) };
       results.push(result);
@@ -142,12 +154,12 @@ for (const [model, way = 'plain', { q = (t) => t, d = (t) => t, query = {}, docu
       const reranked = { model, way, text, reranker, dimensions: docs[0].length, ...timing(totals), ...measure((a, b) => scores[a][b]) };
       results.push(reranked);
       report(reranked);
-    }));
+    };
+    await Promise.all(Object.entries(TEXTS).map(([text, inputs]) => run(text, inputs).catch((error) => fail(error, text))));
   } catch (error) {
-    results.push({ model, way, error: error.message });
-    console.log(model, way, '실패', error.message);
+    fail(error);
   }
   writeFileSync(`${out}/results.json`, JSON.stringify(results));
   writeFileSync(`${out}/requests.json`, JSON.stringify(log, null, 1));
 }
-console.log('글자 겹침', JSON.stringify(results[0].all), '| 비용 $', spent.toFixed(6), '| 요청', log.length, '실패', log.filter((l) => l.status !== 200).length);
+console.log('글자 겹침', JSON.stringify(results[0].all), '| 비용 $', spent.toFixed(6), '| 요청', log.length, '실패', log.filter((l) => !l.ok).length);
