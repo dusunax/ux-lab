@@ -32,6 +32,7 @@ import { createDetail } from './ui/detail';
 import { initDrawer, initFullscreen, initPanelPlace, initResizeHandle } from './ui/layout';
 import { bindSwitch, initPanel } from './ui/panel';
 import { type Asked, forgetExamples, initSearch, requestSearch, type SearchResult } from './ui/search';
+import { initSkyPan } from './ui/skyPan';
 import { createStats } from './ui/stats';
 import { initStories } from './ui/stories';
 import { initTargetLabel, storedTitle } from './ui/targetLabel';
@@ -138,6 +139,7 @@ export function startApp() {
     onSelect: (node, neighborIds) => {
       renderDetail(node, neighborIds);
       cnames.showFor(node);
+      skyPan.show(node?.id ?? null);
       found = null;
       if (node) search.close(); // 상세 패널과 겹치지 않게 닫는다
       if (node && node.id !== soundedId) {
@@ -146,7 +148,9 @@ export function startApp() {
       }
       soundedId = node?.id ?? null;
     },
+    onRest: () => skyPan.follow(),
   });
+  const skyPan = initSkyPan((id) => constellation.spotOf(id));
   const pick = (id: string | null) => {
     constellation.select(id);
     if (hovered) lightSentence();

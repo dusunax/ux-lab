@@ -70,13 +70,15 @@ export interface Constellation {
   wait(on: boolean): void;
   setConstellations(records: readonly ConstellationRecord[]): void;
   membersOf(anchor: string): string[] | null;
+  // 하늘을 옮기지 않았을 때 별의 자리
+  spotOf(id: string): { x: number; y: number } | null;
 }
 
 export function nodeRadius(count: number): number {
   return 4 + Math.sqrt(count) * 3.6;
 }
 
-export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect: SelectHandler }): Constellation {
+export function createConstellation(svg: SVGSVGElement, { onSelect, onRest }: { onSelect: SelectHandler; onRest: () => void }): Constellation {
   const layers = {
     field: el('g', { class: 'field' }, svg),
     ring: el('g', { class: 'ring' }, svg),
@@ -183,9 +185,9 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
   }
 
   function toLocal(event: PointerEvent) {
-    const matrix = svg.getScreenCTM()?.inverse() ?? new DOMMatrix();
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
-    return { x: point.x, y: point.y };
+    // 하늘은 CSS로 옮기므로, 옮긴 자리까지 담긴 상자를 기준으로 삼는다
+    const box = svg.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
   function bindNode(node: StarNode) {
@@ -496,12 +498,14 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     frame = 0;
     while (alpha > ALPHA_MIN) step();
     render();
+    onRest();
   }
 
   function tick() {
     step();
     render();
     frame = alpha > ALPHA_MIN || drag ? requestAnimationFrame(tick) : 0;
+    if (!frame) onRest();
   }
 
   function reheat(value = ALPHA_REHEAT) {
@@ -542,7 +546,10 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     reheat();
   }
 
-  new ResizeObserver(resize).observe(svg);
+  new ResizeObserver(() => {
+    resize();
+    onRest();
+  }).observe(svg);
   resize();
 
   function setConstellations(next: readonly ConstellationRecord[]) {
@@ -556,5 +563,10 @@ export function createConstellation(svg: SVGSVGElement, { onSelect }: { onSelect
     return nodes.has(anchor) ? [...neighborsOf(anchor)] : null;
   }
 
-  return { update, settle, select, light, wait, setConstellations, membersOf };
+  function spotOf(id: string) {
+    const node = nodes.get(id);
+    return node ? { x: node.x, y: node.y } : null;
+  }
+
+  return { update, settle, select, light, wait, setConstellations, membersOf, spotOf };
 }

@@ -57,10 +57,6 @@ export function createDetail({ getGraph, onPick, onType, onAlike }: DetailOption
   typeSelect.addEventListener('change', () => {
     if (current) onType(current.id, typeSelect.value as MentionType);
   });
-  // 모바일에서 밤하늘 버튼이 패널 위로 비켜 설 수 있게 패널 높이를 알린다
-  new ResizeObserver(() => {
-    panel.parentElement?.style.setProperty('--detail-h', `${panel.offsetHeight}px`);
-  }).observe(panel);
 
   return function renderDetail(node: GraphNode | null, neighborIds: string[]) {
     panel.hidden = !node;
