@@ -1,6 +1,6 @@
 // 지운 별자리 알림. 별자리 목록 버튼 바로 위에 뜨고, 닫을 때까지 남는다. 모바일에서 서랍이 밤하늘을 가리면 입력창 아래에 뜬다.
 // 한 줄에 별자리 하나씩 두고 줄마다 되돌릴 수 있다. 떠 있는 동안 더 지워지면 줄을 더한다.
-// 글을 통째로 바꿨을 때도 같은 자리에서 되돌린다. 둘이 겹치면 나중 것만 남긴다.
+// 글을 통째로 바꿨을 때도 같은 자리에서 되돌린다. 그 뒤에 별자리가 더 지워지면 줄을 아래에 더한다.
 import { $, create } from '../dom';
 import type { ConstellationRecord } from '../model/constellations';
 import type { TextEdit } from '../model/restoreText';
@@ -34,18 +34,17 @@ export function initCleanupNotice(onUndo: (removed: Removed[]) => void) {
     return element;
   };
 
-  let offered: (() => string | null) | null = null;
+  let offered: { text: string; onUndo: () => string | null } | null = null;
   const undoOffer = button('되돌리기', () => {
-    const problem = offered?.();
-    if (problem) {
-      message.textContent = problem;
-      return;
-    }
-    clear();
-    nearby().focus({ preventScroll: true });
+    if (!offered) return;
+    const problem = offered.onUndo();
+    offered = problem ? { ...offered, text: problem } : null;
+    render();
+    if (!problem) nearby().focus({ preventScroll: true });
   }, 'cleanup-undo');
 
   const message = create('p');
+  const listMessage = create('p');
   const list = create('ul', { className: 'cleanup-list' });
   const undoAll = button('모두 되돌리기', () => undo([...rows.keys()]), 'cleanup-undo cleanup-undo-all');
   const closeButton = button('', () => {
@@ -56,13 +55,15 @@ export function initCleanupNotice(onUndo: (removed: Removed[]) => void) {
   closeButton.setAttribute('aria-label', '알림 닫기');
   const box = create('div', { className: 'cleanup-notice' }, [
     create('div', { className: 'cleanup-head' }, [message, undoOffer, closeButton]),
+    listMessage,
     list,
     undoAll,
   ]);
 
   function render() {
     if (!rows.size && !offered) return box.remove();
-    if (rows.size) message.textContent = cleanupMessage(rows.size);
+    message.textContent = offered?.text ?? cleanupMessage(rows.size);
+    listMessage.textContent = offered && rows.size ? cleanupMessage(rows.size) : '';
     undoOffer.hidden = !offered;
     undoAll.hidden = rows.size < 2;
     if (!box.isConnected) holder().append(box);
@@ -95,12 +96,10 @@ export function initCleanupNotice(onUndo: (removed: Removed[]) => void) {
     // 되돌리지 못하면 onUndo가 이유를 돌려준다
     offer(text: string, onUndo: () => string | null) {
       clear();
-      offered = onUndo;
-      message.textContent = text;
+      offered = { text, onUndo };
       render();
     },
     add(removed: readonly Removed[]) {
-      offered = null;
       removed.forEach((item) => {
         const { record } = item;
         const star = create('span', { className: 'cleanup-star' });

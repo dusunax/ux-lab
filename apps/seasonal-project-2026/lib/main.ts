@@ -336,7 +336,7 @@ export function startApp() {
       commitInput();
       const back = textBefore(before.text, text, input.value);
       if (back.length > MAX_CHARS) return `되돌리면 ${MAX_CHARS.toLocaleString('ko-KR')}자가 넘어요. 새로 쓴 글을 줄이고 다시 눌러 주세요.`;
-      cnames.restore(before.constellations.filter((c) => !records.some((r) => r.id === c.id || r.anchor === c.anchor)));
+      cnames.restore(before.constellations);
       putText(back, starTypes.reduce((types, [id, type]) => withStarType(types, id, type), before.starTypes));
       return null;
     });
