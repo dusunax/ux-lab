@@ -15,16 +15,26 @@ import { readStored, store, STORAGE_KEYS } from '../storage';
 const readWidth = () => Number(readStored(STORAGE_KEYS.paperWidth)) || PAPER_DEFAULT;
 const saveWidth = (width: number) => store(STORAGE_KEYS.paperWidth, String(width));
 
+const maxPaperWidth = (windowWidth: number) => Math.max(PAPER_MIN, Math.min(PAPER_MAX, windowWidth * PAPER_MAX_RATIO));
+
+export const fitPaperWidth = (width: number, windowWidth: number) =>
+  Math.round(Math.min(maxPaperWidth(windowWidth), Math.max(PAPER_MIN, width)));
+
 export function initResizeHandle(layout: HTMLElement, handle: HTMLElement) {
   let width = readWidth();
 
-  function apply(next: number, persist = true) {
-    const max = Math.max(PAPER_MIN, Math.min(PAPER_MAX, window.innerWidth * PAPER_MAX_RATIO));
-    width = Math.round(Math.min(max, Math.max(PAPER_MIN, next)));
-    layout.style.setProperty('--paper-width', `${width}px`);
+  const fitted = () => fitPaperWidth(width, window.innerWidth);
+
+  function show() {
+    layout.style.setProperty('--paper-width', `${fitted()}px`);
     handle.setAttribute('aria-valuemin', String(PAPER_MIN));
-    handle.setAttribute('aria-valuemax', String(Math.round(max)));
-    handle.setAttribute('aria-valuenow', String(width));
+    handle.setAttribute('aria-valuemax', String(Math.round(maxPaperWidth(window.innerWidth))));
+    handle.setAttribute('aria-valuenow', String(fitted()));
+  }
+
+  function apply(next: number, persist = true) {
+    width = fitPaperWidth(next, window.innerWidth);
+    show();
     if (persist) saveWidth(width);
   }
 
@@ -49,10 +59,10 @@ export function initResizeHandle(layout: HTMLElement, handle: HTMLElement) {
     const step = ({ ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP } as Record<string, number>)[event.key];
     if (!step) return;
     event.preventDefault();
-    apply(width + step);
+    apply(fitted() + step);
   });
-  window.addEventListener('resize', () => apply(width, false));
-  apply(width, false);
+  window.addEventListener('resize', show);
+  show();
 }
 
 interface DrawerParts {
