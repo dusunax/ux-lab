@@ -89,15 +89,18 @@ function alreadyStarted(): boolean {
 
 function initLegend(sky: SVGSVGElement) {
   const legend = $('.legend');
-  legend.addEventListener('click', (event) => {
-    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-filter]');
-    if (!button) return;
-    const next = button.getAttribute('aria-pressed') === 'true' ? null : button.dataset.filter ?? null;
+  function filter(next: string | null) {
     legend.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === next)));
     legend.classList.toggle('filtering', Boolean(next));
     if (next) sky.dataset.filter = next;
     else delete sky.dataset.filter;
+  }
+  legend.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-filter]');
+    if (!button) return;
+    filter(button.getAttribute('aria-pressed') === 'true' ? null : button.dataset.filter ?? null);
   });
+  return () => filter(null);
 }
 
 export function startApp() {
@@ -308,6 +311,7 @@ export function startApp() {
     input.value = text;
     journalMarks.hide();
     if (!text) pick(null);
+    clearFilter();
     waitForQuiet(); // 종류를 비울 때 이전 글의 별이 새 글의 별로 남지 않게 먼저 멈춘다
     setStarTypes([]);
     refresh();
@@ -327,7 +331,7 @@ export function startApp() {
     return confirmThen(CONFIRMS.clear, event.currentTarget as HTMLElement, action);
   });
 
-  initLegend(sky);
+  const clearFilter = initLegend(sky);
   initResizeHandle($('.layout'), $('#resize-handle'));
   // 휴대폰에서 글을 고치고 서랍을 닫을 때 별이 출렁이지 않게, 밤하늘이 드러나기 전에 자리를 다 잡아 둔다
   function settleSky() {
@@ -620,6 +624,7 @@ export function startApp() {
     holdCleanup();
     settled = null;
     cleanupNotice.clear();
+    clearFilter();
     journalMarks.hide();
     label.set(title);
     input.value = text.slice(0, MAX_CHARS);
