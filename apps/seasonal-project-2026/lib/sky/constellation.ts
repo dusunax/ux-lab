@@ -236,6 +236,8 @@ export function createConstellation(svg: SVGSVGElement, { onSelect, onRest }: { 
   }
   svg.addEventListener('pointerup', () => endDrag(false));
   svg.addEventListener('pointercancel', () => endDrag(true));
+  // 손을 떼면 브라우저가 같은 자리에 클릭을 한 번 더 보내, 막 뜬 상세 패널의 버튼이 눌린다
+  svg.addEventListener('touchend', (event) => event.preventDefault());
   svg.addEventListener('lostpointercapture', () => endDrag(true));
 
   svg.addEventListener('pointerdown', () => { if (selected) select(null); });
