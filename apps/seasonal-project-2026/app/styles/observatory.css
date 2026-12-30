@@ -539,7 +539,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .guide .guide-text { margin-top: 0.25rem; font-size: 0.84rem; line-height: 1.6; color: rgba(228, 217, 200, 0.75); }
 .guide-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .guide.intro .guide-actions { justify-content: center; margin-top: 1.25rem; }
-.guide-actions button[hidden] { display: none; }
+.guide-actions button[hidden], .guide-actions:not(:has(button:not([hidden]))) { display: none; }
 .guide-close { position: absolute; top: 0.4rem; right: 0.4rem; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--ink-soft); }
 .guide-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .guide > svg, .guide-link svg { display: block; width: 100%; margin-bottom: 0.75rem; overflow: visible; }
@@ -575,7 +575,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .sky-wrap:has(.guide:not(.intro):not([hidden])) .detail { max-height: max(11rem, min(45%, calc(100% - 23rem))); }
   /* 고른 별이 보일 자리를 남긴다 */
   .sky-wrap:has(.detail:not([hidden])) .guide:not(.intro) { padding: 0.6rem 1rem; }
-  .sky-wrap:has(.detail:not([hidden])) .guide:not(.intro) :is(.guide-steps, .guide-text) { display: none; }
+  .sky-wrap:has(.detail:not([hidden])) .guide:not(.intro) .guide-steps, .sky-wrap:has(.detail:not([hidden])) .guide:not(.intro, [data-page='4']) .guide-text { display: none; }
 }
 #guide-btn[aria-expanded='true'] { color: var(--accent); border-color: rgba(240, 214, 143, 0.5); }
 .clist header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
