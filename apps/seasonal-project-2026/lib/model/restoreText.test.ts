@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restoreText, type TextEdit } from './restoreText';
+import { restoreText, textBefore, type TextEdit } from './restoreText';
 
 const edit = (before: string, after: string, count = 1): TextEdit => ({ before, after, count });
 // 되돌린 글과, 배경색을 줄 부분의 글자
@@ -64,5 +64,16 @@ describe('restoreText', () => {
     const second = edit('여행을 갔다. 산에 갔다.', '산에 갔다.');
     expect(run('산에 갔다.', [{ edit: first, sentences: ['바다를 봤다.'] }, { edit: second, sentences: ['여행을 갔다.'] }]))
       .toEqual([first.before, '여행을 갔다.', '바다를 봤다.']);
+  });
+});
+
+describe('textBefore', () => {
+  it('바꾼 뒤 손대지 않았으면 앞의 글로 돌린다', () => {
+    expect(textBefore('바다에 갔다.', '', '')).toBe('바다에 갔다.');
+    expect(textBefore('바다에 갔다.', '예시 글이다.', '예시 글이다.')).toBe('바다에 갔다.');
+  });
+
+  it('바꾼 뒤에 쓴 글은 지우지 않고 뒤에 남긴다', () => {
+    expect(textBefore('바다에 갔다.', '', '산에 갔다.')).toBe('바다에 갔다.\n산에 갔다.');
   });
 });

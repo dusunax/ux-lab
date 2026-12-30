@@ -126,7 +126,7 @@ export function initConstellationNames({ membersOf, onChange }: NamesOptions) {
       render();
     },
     restore(removed: readonly ConstellationRecord[]) {
-      records.push(...removed);
+      records.push(...removed.filter((r) => !records.some((c) => c.id === r.id || c.anchor === r.anchor)));
       save();
       render();
     },

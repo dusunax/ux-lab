@@ -16,7 +16,7 @@ import { initJournalMarks } from './ui/journalMarks';
 import { initSentenceHover } from './ui/sentenceHover';
 import { initCleanupNotice } from './ui/cleanupNotice';
 import { createConfirm, type ConfirmCopy } from './ui/confirm';
-import { restoreText } from './model/restoreText';
+import { restoreText, textBefore } from './model/restoreText';
 import { type ConstellationRecord, lostByEdit, readConstellations } from './model/constellations';
 import {
   changedElsewhere, clearUnsynced, createRemoteSync, createStory, deleteAccount, deleteStory, fetchRemote, hasUnsynced, markEdited,
@@ -32,6 +32,7 @@ import { createDetail } from './ui/detail';
 import { initDrawer, initFullscreen, initPanelPlace, initResizeHandle } from './ui/layout';
 import { bindSwitch, initPanel } from './ui/panel';
 import { type Asked, forgetExamples, initSearch, requestSearch, type SearchResult } from './ui/search';
+import { initSkyPan } from './ui/skyPan';
 import { createStats } from './ui/stats';
 import { initStories } from './ui/stories';
 import { initTargetLabel, storedTitle } from './ui/targetLabel';
@@ -45,9 +46,11 @@ type SignedIn = RemoteState & { account: string };
 
 const FIRST_STORY = '2026'; // 이야기를 여러 개 두기 전에 저장한 글의 id
 
-const CONFIRMS: Record<'sample' | 'clear', ConfirmCopy> = {
-  sample: { title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.', '지금 글은 되돌릴 수 없어요.'], ok: '교체' },
-  clear: { title: '일지를 모두 지울까요?', lines: ['쓴 글과 밤하늘의 별이 모두 사라져요.', '지운 글은 되돌릴 수 없어요.'], ok: '모두 지우기' },
+const confirmSample: ConfirmCopy = {
+  title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.'], ok: '교체',
+};
+const confirmClear: ConfirmCopy = {
+  title: '이 글을 지울까요?', lines: ['지금 보이는 글만 지워요.', '지운 뒤 뜨는 알림에서 되돌릴 수 있어요.'], ok: '글 지우기',
 };
 
 const ACCOUNT_MESSAGES = {
@@ -88,15 +91,18 @@ function alreadyStarted(): boolean {
 
 function initLegend(sky: SVGSVGElement) {
   const legend = $('.legend');
-  legend.addEventListener('click', (event) => {
-    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-filter]');
-    if (!button) return;
-    const next = button.getAttribute('aria-pressed') === 'true' ? null : button.dataset.filter ?? null;
+  function filter(next: string | null) {
     legend.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === next)));
     legend.classList.toggle('filtering', Boolean(next));
     if (next) sky.dataset.filter = next;
     else delete sky.dataset.filter;
+  }
+  legend.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-filter]');
+    if (!button) return;
+    filter(button.getAttribute('aria-pressed') === 'true' ? null : button.dataset.filter ?? null);
   });
+  return () => filter(null);
 }
 
 export function startApp() {
@@ -138,6 +144,7 @@ export function startApp() {
     onSelect: (node, neighborIds) => {
       renderDetail(node, neighborIds);
       cnames.showFor(node);
+      skyPan.show(node?.id ?? null);
       found = null;
       if (node) search.close(); // 상세 패널과 겹치지 않게 닫는다
       if (node && node.id !== soundedId) {
@@ -146,7 +153,9 @@ export function startApp() {
       }
       soundedId = node?.id ?? null;
     },
+    onRest: () => skyPan.follow(),
   });
+  const skyPan = initSkyPan((id) => constellation.spotOf(id));
   const pick = (id: string | null) => {
     constellation.select(id);
     if (hovered) lightSentence();
@@ -233,6 +242,7 @@ export function startApp() {
     waitForQuiet();
     journalMarks.show(marks);
   });
+  let replaced = false; // 글을 통째로 바꿨다. 사라진 별자리는 그 알림이 글과 함께 되돌린다
   function cleanUpConstellations() {
     if (!quiet) return; // 쓰는 중에 잠깐 뜬 별로 되살리지 않는다
     const present = new Set(latest.nodes.map((n) => n.id));
@@ -242,12 +252,15 @@ export function startApp() {
     if (!engineChecked || !lastStatus || !lastStatus.done) return;
     const before = settled;
     settled = { text: input.value, graph: latest };
+    const whole = replaced;
+    replaced = false;
     if (!before || before.text === input.value) return;
     const was = new Map(before.graph.nodes.map((n) => [n.id, n]));
     const gone = lostByEdit(records, before.graph, latest);
     if (!gone.length) return;
     const edit = { before: before.text, after: input.value, count: gone.length };
     cnames.removeMany(gone);
+    if (whole) return;
     guide.close(); // 알림과 같은 자리에 뜬다
     cleanupNotice.add(gone.map((record) => ({
       record, edit, sentences: [...was.get(record.anchor)!.sentences].map((i) => before.graph.sentences[i]),
@@ -300,30 +313,47 @@ export function startApp() {
   }
 
   const confirmThen = createConfirm();
-  function replaceText(text: string) {
+  function putText(text: string, types: StarTypes) {
     input.value = text;
     journalMarks.hide();
     if (!text) pick(null);
+    clearFilter();
     waitForQuiet(); // 종류를 비울 때 이전 글의 별이 새 글의 별로 남지 않게 먼저 멈춘다
-    setStarTypes([]);
+    setStarTypes(types);
     refresh();
     clearSearch();
     void saveAll(); // 다음 예시 질문을 지운 글로 만들지 않게 바로 저장한다
+  }
+  function replaceText(text: string) {
+    commitInput();
+    const before = { ...localValues(), constellations: [...records] };
+    replaced = true;
+    putText(text, []);
     input.focus();
+    if (!before.text.trim()) return;
+    guide.close(); // 알림과 같은 자리에 뜬다
+    cleanupNotice.offer(text ? '예시 글로 바꿨어요.' : '별이 사라졌어요.', () => {
+      commitInput();
+      const back = textBefore(before.text, text, input.value);
+      if (back.length > MAX_CHARS) return `되돌리면 ${MAX_CHARS.toLocaleString('ko-KR')}자가 넘어요. 새로 쓴 글을 줄이고 다시 눌러 주세요.`;
+      cnames.restore(before.constellations);
+      putText(back, starTypes.reduce((types, [id, type]) => withStarType(types, id, type), before.starTypes));
+      return null;
+    });
   }
   $('#sample').addEventListener('click', (event) => {
     if (input.value === SAMPLE) return input.focus(); // 이미 예시 글이면 바꿀 것이 없다
     const action = () => replaceText(SAMPLE);
     if (!input.value.trim()) return action();
-    return confirmThen(CONFIRMS.sample, event.currentTarget as HTMLElement, action);
+    return confirmThen(confirmSample, event.currentTarget as HTMLElement, action);
   });
   $('#clear').addEventListener('click', (event) => {
     const action = () => replaceText('');
     if (!input.value.trim()) return action();
-    return confirmThen(CONFIRMS.clear, event.currentTarget as HTMLElement, action);
+    return confirmThen(confirmClear, event.currentTarget as HTMLElement, action);
   });
 
-  initLegend(sky);
+  const clearFilter = initLegend(sky);
   initResizeHandle($('.layout'), $('#resize-handle'));
   // 휴대폰에서 글을 고치고 서랍을 닫을 때 별이 출렁이지 않게, 밤하늘이 드러나기 전에 자리를 다 잡아 둔다
   function settleSky() {
@@ -616,6 +646,7 @@ export function startApp() {
     holdCleanup();
     settled = null;
     cleanupNotice.clear();
+    clearFilter();
     journalMarks.hide();
     label.set(title);
     input.value = text.slice(0, MAX_CHARS);
