@@ -507,7 +507,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   font-size: 0.72rem;
 }
 .cleanup-undo-all { display: block; margin-top: 0.4rem; }
-.cleanup-undo-all[hidden] { display: none; }
+.cleanup-undo[hidden] { display: none; }
 .cleanup-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .cleanup-close { flex: none; margin: -0.3rem -0.4rem -0.3rem 0; padding: 0.5rem; border: 0; background: none; color: var(--star); }
 .cleanup-close svg { display: block; width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.6; }

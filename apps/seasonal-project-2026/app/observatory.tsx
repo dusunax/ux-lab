@@ -77,13 +77,13 @@ export default function Observatory() {
                   <svg className="btn-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                  모두 지우기
+                  이 글 지우기
                 </button>
                 <span id="char-count" className="char-count" aria-live="polite"></span>
               </footer>
               {/* 모바일에서 서랍을 열고 쓰는 동안에는 지운 별자리 알림이 여기에 뜬다. 맨 아래에 있어야 키보드 바로 위에 붙는다 */}
               <div id="cleanup-notice-paper" role="status"></div>
-              {/* 되돌릴 수 없는 동작 앞에서 한 번 묻는다. 문구는 lib/main.ts의 CONFIRMS에서 채운다 */}
+              {/* 글이나 계정을 지우기 전에 한 번 묻는다. 문구는 여는 쪽에서 채운다 */}
               <dialog id="confirm-dialog" className="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
                 <form method="dialog">
                   <h2 id="confirm-title"></h2>

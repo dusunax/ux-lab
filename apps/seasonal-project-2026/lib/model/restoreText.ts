@@ -98,3 +98,8 @@ export function restoreText(current: string, items: readonly { edit: TextEdit; s
   }
   return state;
 }
+
+// 글을 통째로 바꾸기 전으로 돌린다. 그 뒤에 쓴 글이 있으면 뒤에 남긴다
+export function textBefore(before: string, after: string, current: string): string {
+  return current.trim() && current !== after ? `${before}\n${current}` : before;
+}
