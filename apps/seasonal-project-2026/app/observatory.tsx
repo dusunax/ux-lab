@@ -77,7 +77,7 @@ export default function Observatory() {
                   <svg className="btn-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                  이 글 지우기
+                  글 지우기
                 </button>
                 <span id="char-count" className="char-count" aria-live="polite"></span>
               </footer>

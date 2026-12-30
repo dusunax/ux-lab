@@ -47,11 +47,11 @@ type SignedIn = RemoteState & { account: string };
 const FIRST_STORY = '2026'; // 이야기를 여러 개 두기 전에 저장한 글의 id
 
 const confirmSample: ConfirmCopy = {
-  title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.', '바꾼 뒤 뜨는 알림에서 되돌릴 수 있어요.'], ok: '교체',
+  title: '예시로 바꿀까요?', lines: ['지금 쓴 글이 예시 글로 바뀌어요.'], ok: '교체',
 };
-const confirmClear = (title: string): ConfirmCopy => ({
-  title: '이 글을 지울까요?', lines: [`'${title}'에 쓴 글과 별만 지워요.`, '지운 뒤 뜨는 알림에서 되돌릴 수 있어요.'], ok: '글 지우기',
-});
+const confirmClear: ConfirmCopy = {
+  title: '이 글을 지울까요?', lines: ['지금 보이는 글만 지워요.', '지운 뒤 뜨는 알림에서 되돌릴 수 있어요.'], ok: '글 지우기',
+};
 
 const ACCOUNT_MESSAGES = {
   signInFailed: '로그인하지 못했어요. 다시 눌러 주세요.',
@@ -332,7 +332,7 @@ export function startApp() {
     input.focus();
     if (!before.text.trim()) return;
     guide.close(); // 알림과 같은 자리에 뜬다
-    cleanupNotice.offer(text ? '예시 글로 바꿨어요.' : '글을 지웠어요.', () => {
+    cleanupNotice.offer(text ? '예시 글로 바꿨어요.' : '별이 사라졌어요.', () => {
       commitInput();
       const back = textBefore(before.text, text, input.value);
       if (back.length > MAX_CHARS) return `되돌리면 ${MAX_CHARS.toLocaleString('ko-KR')}자가 넘어요. 새로 쓴 글을 줄이고 다시 눌러 주세요.`;
@@ -350,7 +350,7 @@ export function startApp() {
   $('#clear').addEventListener('click', (event) => {
     const action = () => replaceText('');
     if (!input.value.trim()) return action();
-    return confirmThen(confirmClear(label.title), event.currentTarget as HTMLElement, action);
+    return confirmThen(confirmClear, event.currentTarget as HTMLElement, action);
   });
 
   const clearFilter = initLegend(sky);
