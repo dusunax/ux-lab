@@ -8,6 +8,7 @@ import { sentenceRanges } from './analysis/graph';
 import type { AiStatus, AnalyzeStatus, Graph } from './analysis/types';
 import { $ } from './dom';
 import { SAMPLE } from './sample';
+import { initCamera } from './photo/camera';
 import { createConstellation } from './sky/constellation';
 import { readStored, removeStored, store, STORAGE_KEYS } from './storage';
 import { initAccount } from './ui/account';
@@ -421,22 +422,24 @@ export function startApp() {
     else if (guide.isOpen) guide.close();
   });
   initFullscreen($('.sky-wrap'), $('#fullscreen'));
-  const soundButton = $('#sound');
-  soundButton.hidden = !ambient.supported;
+  const soundButtons = [$('#sound'), $('#cam-sound')];
+  soundButtons.forEach((button) => {
+    button.hidden = !ambient.supported;
+    button.addEventListener('click', () => setSound(!ambient.on));
+  });
   function setSound(on: boolean) {
     ambient.setOn(on);
-    soundButton.setAttribute('aria-pressed', String(ambient.on));
+    soundButtons.forEach((button) => button.setAttribute('aria-pressed', String(ambient.on)));
     if (ambient.on) store(STORAGE_KEYS.sound, 'on');
     else removeStored(STORAGE_KEYS.sound);
   }
-  soundButton.addEventListener('click', () => setSound(!ambient.on));
   if (ambient.supported && readStored(STORAGE_KEYS.sound) === 'on') {
     // 브라우저는 사용자가 누르기 전의 소리를 막으므로, 처음 누를 때 이어서 켠다
     const resume = (event: Event) => {
       if (navigator.userActivation?.hasBeenActive === false) return;
       ['pointerup', 'keydown'].forEach((type) => removeEventListener(type, resume, true));
       // 소리 버튼을 누른 것이면 그 버튼이 켜고 끈다
-      if (!soundButton.contains(event.target as Node)) setSound(true);
+      if (!soundButtons.some((button) => button.contains(event.target as Node))) setSound(true);
     };
     ['pointerup', 'keydown'].forEach((type) => addEventListener(type, resume, true));
   }
@@ -446,6 +449,17 @@ export function startApp() {
     markEdited();
     saveText();
   });
+
+  const camera = initCamera({
+    takeSky: () => constellation.snapshot(), getTitle: () => label.title,
+    namesShown: () => !sky.classList.contains('hide-labels'), flip: ambient.flip, sounds: ambient.camera,
+  });
+  [$('#cam-btn'), $('#cam-sky-btn')].forEach((button) => button.addEventListener('click', () => {
+    // 서랍에 가려진 별은 자리를 덜 잡았을 수 있다
+    if (drawer.isOpen) settleSky();
+    else commitInput();
+    camera.open();
+  }));
 
   input.value = (readStored(STORAGE_KEYS.journal) ?? '').slice(0, MAX_CHARS);
   analyzer.setTypes(starTypes);

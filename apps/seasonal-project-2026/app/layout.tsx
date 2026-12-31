@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import './styles/observatory.css';
 import './styles/panel.css';
+import './styles/camera.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://seasonal-project-2026.vercel.app'),

@@ -1,0 +1,186 @@
+/* 망원경 사진기: 렌즈와 찍은 사진 */
+.cam {
+  --cam-gold: #e9c27c;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, rgba(17, 27, 62, 0.84), rgba(6, 10, 26, 0.94) 72%);
+  color: #efe9da;
+  font: 500 14px/1.2 var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cam[open] { display: grid; place-items: center; }
+.cam::backdrop { background: none; }
+.cam button { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+.cam :is(canvas, input):focus-visible { outline: 2px solid var(--time); outline-offset: 3px; }
+.cam-defs { position: absolute; }
+
+.cam { --lens: min(640px, 100dvh - 150px, 94vw); }
+.cam-scope { width: var(--lens); }
+.cam-stage {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6), 0 0 46px rgba(236, 184, 98, 0.16);
+  container-type: inline-size;
+}
+.cam-view { position: absolute; inset: 10.9%; border-radius: 50%; overflow: hidden; background: var(--void); }
+#cam-glass { display: block; width: 100%; height: 100%; }
+#cam-eyepiece { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; touch-action: none; cursor: grab; }
+#cam-eyepiece:active { cursor: grabbing; }
+.cam-stage.on-rim #cam-eyepiece { cursor: ew-resize; }
+.cam .cam-power {
+  position: absolute;
+  width: 64px;
+  height: 40px;
+  margin: -20px 0 0 -32px;
+  color: #e9e4d6;
+  font: 500 clamp(13px, 3.3cqw, 21px)/1 var(--font-ui);
+  letter-spacing: -0.01em;
+  touch-action: none;
+}
+.cam .cam-power:hover { color: #fff; }
+
+.cam-plate {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #141d3d, #0b1129) padding-box, linear-gradient(150deg, #f6dba4, #8d6a38 30%, #5b4a3a 55%, #e9c27c) border-box;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.cam-deck { display: flex; align-items: center; justify-content: space-between; width: min(440px, 94vw); height: 98px; margin: 12px 0 0 50%; translate: -50%; padding: 8px 18px; }
+.cam-pointer { position: absolute; left: 50%; top: -31px; width: 44px; height: 76px; margin-left: -22px; pointer-events: none; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8)); }
+.cam-zoom { display: grid; gap: 4px; margin-right: 22px; }
+.cam-zoom > span { display: flex; align-items: center; gap: 8px; }
+/* 빼기는 일자 나사, 더하기는 십자 나사 */
+.cam .cam-screw {
+  position: relative;
+  --slot: linear-gradient(#2a1a06, #2a1a06);
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--slot) center/8px 2px no-repeat, radial-gradient(circle at 36% 28%, #fff0c4, #e3bb6a 38%, #a87a30 72%, #6b4818);
+  box-shadow: 0 0 0 1px #3a260a, 0 2px 3px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 236, 184, 0.35);
+}
+.cam .cam-screw::after { content: ''; position: absolute; inset: -11px -7px; } /* 손가락으로 누를 자리 */
+.cam .cam-screw.plus { background: var(--slot) center/8px 2px no-repeat, var(--slot) center/2px 8px no-repeat, radial-gradient(circle at 36% 28%, #fff0c4, #e3bb6a 38%, #a87a30 72%, #6b4818); }
+#cam-zoom { appearance: none; width: min(112px, 23vw); height: 36px; margin: 0; background: none; cursor: ew-resize; touch-action: none; }
+#cam-zoom::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #070b1b; box-shadow: 0 0 0 1px rgba(233, 194, 124, 0.6); }
+#cam-zoom::-moz-range-track { height: 8px; border-radius: 4px; background: #070b1b; box-shadow: 0 0 0 1px rgba(233, 194, 124, 0.6); }
+#cam-zoom::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 30px;
+  margin-top: -11px;
+  border: 0;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, transparent 0 2px, rgba(40, 24, 5, 0.45) 2px 3px) center/9px 20px no-repeat, linear-gradient(90deg, #5c3f15, #f6dc98 35%, #b98d3c 62%, #4e3511);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+#cam-zoom::-moz-range-thumb { width: 16px; height: 30px; border: 0; border-radius: 3px; background: linear-gradient(90deg, #5c3f15, #f6dc98 35%, #b98d3c 62%, #4e3511); }
+/* 배율 막대와 같은 홈과 황동 손잡이. 켜면 손잡이가 위로 가고 홈에 불이 들어온다 */
+.cam .cam-names { display: grid; justify-items: center; gap: 4px; margin-right: auto; white-space: nowrap; }
+.cam-names i { position: relative; display: grid; justify-content: center; width: 44px; height: 22px; margin: 7px 0; }
+.cam-names i::before { content: ''; width: 6px; border-radius: 3px; background: #070b1b; box-shadow: 0 0 0 1px rgba(233, 194, 124, 0.6); transition: background 0.2s; }
+.cam-names i::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 10px);
+  bottom: 0;
+  width: 20px;
+  height: 10px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(transparent 0 2px, rgba(40, 24, 5, 0.45) 2px 3px) center/12px 6px no-repeat, linear-gradient(#f6dc98, #d9b460 35%, #b98d3c 62%, #4e3511);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  transition: translate 0.16s;
+}
+.cam .cam-names[aria-checked='true'] { color: #ffe2a6; }
+.cam-names[aria-checked='true'] i::before { background: #f0c469; }
+.cam-names[aria-checked='true'] i::after { translate: 0 -12px; }
+.cam #cam-shutter { position: relative; width: 76px; height: 76px; border-radius: 50%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.8)); }
+#cam-shutter svg { display: block; width: 100%; height: 100%; }
+.cam-lamp { transform-origin: 50px 50px; }
+#cam-shutter::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 92, 60, 0.5) 30%, rgba(255, 60, 40, 0.22) 62%, transparent 72%); mix-blend-mode: screen; pointer-events: none; }
+.cam-lamp-hot, #cam-shutter::after { opacity: 0.55; animation: cam-lamp 1.8s ease-in-out infinite alternate; }
+@keyframes cam-lamp { from { opacity: 0; } to { opacity: 1; } }
+#cam-shutter:active .cam-lamp-hot, #cam-shutter:active::after { opacity: 1; animation: none; }
+#cam-shutter:active .cam-lamp { transform: scale(0.95); }
+
+/* 사진: 아래에서 올라와 렌즈 위에 펼쳐지고, 바깥을 누르면 윗부분만 남기고 내려간다 */
+.cam-dim { position: absolute; inset: 0; background: rgba(4, 7, 20, 0.66); opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; }
+[data-shot='up'] .cam-dim { opacity: 1; visibility: visible; }
+.cam-shot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(500px, 90vw, (100dvh - 176px) * 0.822);
+  transform-origin: 50% 0;
+  transform: translate(-50%, 60dvh);
+  visibility: hidden;
+  transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.7s;
+}
+[data-shot='up'] .cam-shot { visibility: visible; transform: translate(-50%, -50%); }
+[data-shot='tucked'] .cam-shot { --lift: 0px; visibility: visible; transform: translate(calc(-50% + min(340px, 50vw - 105px)), calc(50dvh - 92px - var(--lift))) scale(0.4) rotate(-5deg); }
+[data-shot='tucked'] .cam-shot:hover { --lift: 16px; }
+.cam .cam-recall { position: absolute; inset: 0; z-index: 1; display: none; }
+[data-shot='tucked'] .cam-recall { display: block; }
+.cam-paper { position: relative; aspect-ratio: 88/107; border-radius: 3px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); }
+.cam-paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cam-paper #cam-picture { inset: 4.206% auto auto 5.114%; width: 89.773%; height: auto; aspect-ratio: 1; }
+#cam-picture.fresh { animation: cam-develop 1.7s ease-out; }
+@keyframes cam-develop { from { filter: brightness(0.08) sepia(1); } }
+#cam-drawing { touch-action: none; }
+
+.cam-tray { display: flex; align-items: flex-end; width: max(100%, min(340px, 94vw)); margin: 16px 0 0 50%; translate: -50%; padding: 12px 12px 10px; transition: opacity 0.3s, visibility 0.3s; }
+[data-shot='tucked'] .cam-tray { opacity: 0; visibility: hidden; }
+.cam-pens { display: flex; }
+.cam .cam-pen {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 46px;
+  padding: 7px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #cfcabd;
+  font: 500 12px/1 var(--font-ui);
+}
+.cam-pen i { width: 18px; height: 46px; overflow: hidden; }
+.cam-pen svg { display: block; width: 18px; height: 66px; }
+.cam .cam-pen:hover { color: #fff; }
+.cam .cam-pen[aria-checked='true'] { color: #ffe2a6; border-color: var(--cam-gold); background: linear-gradient(180deg, rgba(233, 194, 124, 0.05), rgba(233, 194, 124, 0.17)); }
+.cam .cam-act { display: grid; justify-items: center; gap: 8px; min-width: 46px; margin: 0 0 7px 4px; font: 500 12px/1 var(--font-ui); white-space: nowrap; }
+.cam .cam-act#cam-wipe { margin-left: auto; }
+.cam-act i { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(233, 194, 124, 0.5); border-radius: 50%; background: #101834; }
+.cam-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cam-act:hover i { border-color: var(--cam-gold); }
+
+.cam-top { position: absolute; top: 1rem; right: 1.5rem; display: flex; gap: 8px; }
+.cam .cam-top .sky-btn { border: 1px solid rgba(228, 217, 200, 0.18); border-radius: 8px; background: rgba(8, 10, 18, 0.8); }
+.cam-top #cam-sound[aria-pressed='true'] { color: var(--accent); }
+
+@media (max-width: 820px) {
+  .cam { --lens: min(94vw, 100dvh - 190px); }
+  .cam-deck { padding: 8px 12px; }
+  .cam-zoom { margin-right: 12px; }
+  .cam-top { right: 1rem; }
+  [data-shot='tucked'] .cam-shot { transform: translate(-50%, calc(50dvh - clamp(36px, (100dvh - var(--lens) - 110px) / 2 - 8px, 120px) - var(--lift))) scale(0.5) rotate(-3deg); }
+}
+@media (max-width: 360px) {
+  .cam-zoom { margin-right: 8px; }
+  .cam .cam-pen { width: 42px; }
+  .cam-tray { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cam-shot, .cam-dim, .cam-tray, .cam-names i::before, .cam-names i::after { transition: none; }
+  #cam-picture.fresh, .cam-lamp-hot, #cam-shutter::after { animation: none; }
+}

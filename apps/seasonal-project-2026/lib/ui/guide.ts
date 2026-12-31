@@ -19,7 +19,7 @@ export function afterAction(page: number, action: GuideAction): number {
 const PAGES = [
   { title: '글 속의 말이 별이 돼요', text: '같은 문장에 나온 말끼리 선으로 이어져요.', next: '다음' },
   { title: '소리를 켜고 시작해 보세요', text: '잔잔한 배경음이 흐르고, 별마다 다른 소리가 나요.', next: '소리 켜고 시작', alt: '소리 없이' },
-  { title: '한 문장을 써 보세요', text: "떠오르는 말이 없으면 일지의 '예시 보기'를 눌러도 좋아요.", next: '일지 쓰기', alt: '다음' },
+  { title: '한 문장을 써 보세요', text: "떠오르는 말이 없으면 밤하늘 아래 종이 모양 버튼으로 예시를 볼 수 있어요.", next: '일지 쓰기', alt: '다음' },
   { title: '별을 하나 눌러 보세요', text: '그 말이 나온 문장과 이어진 별을 볼 수 있어요.', alt: '다음' },
   { title: '별자리에 이름을 지어 보세요', text: "별을 누른 뒤 '별자리 이름 짓기'를 눌러 보세요." },
 ];

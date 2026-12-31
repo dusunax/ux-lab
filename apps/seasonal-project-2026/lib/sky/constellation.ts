@@ -59,6 +59,16 @@ interface Drag {
 
 export type SelectHandler = (node: GraphNode | null, neighborIds: string[]) => void;
 
+// 지금 하늘에 보이는 것들의 자리. 고리의 가운데(cx, cy)와 반지름(r)도 같은 좌표로 센다
+export interface SkySnapshot {
+  cx: number;
+  cy: number;
+  r: number;
+  dust: { x: number; y: number; r: number; opacity: number }[];
+  edges: { x1: number; y1: number; x2: number; y2: number; relation?: RelationType; named: boolean }[];
+  stars: { name: string; x: number; y: number; r: number; color: string }[];
+}
+
 export interface Constellation {
   // forming: 태어날 준비를 하는 별의 id
   update(data: Graph, forming: ReadonlySet<string>): void;
@@ -72,6 +82,7 @@ export interface Constellation {
   membersOf(anchor: string): string[] | null;
   // 하늘을 옮기지 않았을 때 별의 자리
   spotOf(id: string): { x: number; y: number } | null;
+  snapshot(): SkySnapshot;
 }
 
 export function nodeRadius(count: number): number {
@@ -570,5 +581,26 @@ export function createConstellation(svg: SVGSVGElement, { onSelect, onRest }: { 
     return node ? { x: node.x, y: node.y } : null;
   }
 
-  return { update, settle, select, light, wait, setConstellations, membersOf, spotOf };
+  function snapshot(): SkySnapshot {
+    settle();
+    const { cx, cy, r } = view;
+    return {
+      cx,
+      cy,
+      r,
+      dust: [...layers.field.querySelectorAll('circle')].map((dot) => ({
+        x: dot.cx.baseVal.value, y: dot.cy.baseVal.value, r: dot.r.baseVal.value, opacity: Number(dot.style.opacity),
+      })),
+      edges: edges.flatMap(({ id, source, target, relation }) => {
+        const [a, b] = [nodes.get(source), nodes.get(target)];
+        const named = Boolean(edgeEls.get(id)?.classList.contains('cline'));
+        return a && b ? [{ x1: a.x, y1: a.y, x2: b.x, y2: b.y, relation: relation?.type, named }] : [];
+      }),
+      stars: [...nodes.values()].map((n) => ({
+        name: n.label, x: n.x, y: n.y, r: nodeRadius(n.count), color: getComputedStyle(n.el).getPropertyValue('--c').trim(),
+      })),
+    };
+  }
+
+  return { snapshot, update, settle, select, light, wait, setConstellations, membersOf, spotOf };
 }
