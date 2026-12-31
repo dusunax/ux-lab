@@ -677,6 +677,7 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
 .ask-pop:has(.ask-status:empty):has([aria-current]) { max-height: 4.4rem; }
 @media (hover: hover) { .ask-pop:has(.ask-status:empty):has([aria-current]):hover { max-height: 22rem; } }
 .sky-wrap:fullscreen { width: 100vw; height: 100vh; }
+.sky-wrap:fullscreen .sky-btn.cam-sky-btn { display: grid; } /* 일지의 사진 찍기가 가려진다 */
 
 /* 렌즈 바깥은 경통 안쪽처럼 어둡게 */
 .sky-wrap::after {
