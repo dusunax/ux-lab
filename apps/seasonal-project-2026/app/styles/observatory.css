@@ -42,7 +42,7 @@ body {
 }
 
 /* 관측소에서 눈을 어둠에 적응시킬 때 쓰는 붉은 조명: 화면 전체를 붉게 물들인다 */
-body.red-light, .red-light .panel-pop /* 맨 위에 뜨는 창에는 body의 필터가 닿지 않는다 */ { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(-38deg) brightness(0.78); }
+body.red-light, .red-light :is(.panel-pop, .cam) /* 맨 위에 뜨는 창에는 body의 필터가 닿지 않는다 */ { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(-38deg) brightness(0.78); }
 
 .sr-only {
   position: absolute;
@@ -111,7 +111,7 @@ body.red-light, .red-light .panel-pop /* 맨 위에 뜨는 창에는 body의 필
 .resize-handle:focus-visible { outline: none; }
 
 /* 모바일에서만 쓰는 것들 */
-.drawer-handle, .drawer-close, .drawer-scrim, .sky-btn.panel-btn { display: none; }
+.drawer-handle, .drawer-close, .drawer-scrim, .sky-btn.panel-btn, .sky-btn.cam-sky-btn { display: none; }
 
 .eyebrow {
   display: flex;
@@ -228,6 +228,9 @@ textarea:focus-visible { box-shadow: inset 2px 0 0 rgba(240, 214, 143, 0.5); }
   .confirm-actions { gap: 0.35rem; }
   .confirm-actions button { padding-inline: 0.5rem; }
 }
+/* 일지에서 가장 먼저 눈에 띄는 동작 */
+button.cta { display: inline-flex; align-items: center; gap: 0.4em; border-color: var(--accent); background: var(--accent); color: #12141d; font-weight: 600; }
+button.cta:hover { background: #f8e6b4; }
 /* 되돌릴 수 없는 동작 */
 button.danger {
   display: inline-flex;
@@ -1202,10 +1205,10 @@ button.ghost:hover { border-color: rgba(240, 214, 143, 0.5); color: var(--ink); 
   .stats { top: auto; bottom: calc(64px + 0.75rem); max-width: calc(100% - 1.5rem); }
   .stat-brightest { max-width: calc(100% - 1rem); }
   .stat-brightest strong { margin: -12px; padding: 12px; overflow: hidden; text-overflow: ellipsis; } /* 여백이 없으면 글자의 빛 번짐이 잘린다 */
-  .sky-tools { left: auto; right: 1rem; bottom: var(--tools-bottom); }
+  .sky-tools { left: auto; right: 1rem; bottom: var(--tools-bottom); gap: min(8px, (100vw - 2rem - 7 * 36px) / 6); } /* 가장 좁은 휴대폰에서도 일곱 개가 한 줄에 들어간다 */
   /* 상세 패널이 열리면 버튼은 패널 바로 위로 비켜 선다. */
   .sky-wrap:has(.detail:not([hidden])) .sky-tools { bottom: calc(64px + 0.75rem + var(--detail-h, 0px) + 8px); }
-  .sky-btn.panel-btn { display: grid; }
+  .sky-btn.panel-btn, .sky-btn.cam-sky-btn { display: grid; }
   /* 화면 폭에 맞춰 패널을 줄이려고(panel.css의 @container) 폭을 다 쓴다 */
   .panel-pop {
     width: calc(100vw - 2rem); /* 자리는 dialog 기본값인 화면 한가운데 */

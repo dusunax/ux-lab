@@ -5,6 +5,7 @@
 // - 별 소리: 별을 고르거나 새 별이 뜨면 그 별의 종류에 맞는 음이 하나 울린다.
 //   같은 별은 언제나 같은 음이다(이름으로 음을 정한다).
 // - 효과음: 열쇠를 꽂고 돌리거나 스위치를 젖히거나 유리 덮개를 여닫거나 글자를 칠 때 짧은 잡음과 낮은 울림으로 딸깍거린다.
+// - 사진기: 테두리와 셔터는 딸깍거리고, 사진이 움직이거나 펜이 스칠 때는 바람 같은 잡음을 낸다.
 // 효과음을 뺀 모든 음은 D장조 5음계(레 미 파# 라 시) 안에서만 골라, 언제 겹쳐도 어울린다.
 import type { MentionType } from '../analysis/types';
 
@@ -34,6 +35,9 @@ const TYPE_GAP_MS = 45;
 const KEY_TURN_S = 0.42;
 // 화면에서 유리 덮개가 패널에 닿아 보이는 때와 맞춘다
 const COVER_SHUT_S = 0.45;
+// 배율을 빨리 돌려도 눈금 소리가 뭉치지 않게 한다
+const NOTCH_GAP_MS = 28;
+const PEN_SPARKLE_GAP_MS = 90;
 
 // 두 화음을 오간다: Dsus2(레·라·미) ↔ Bm7 느낌(시·파#·레). 반음 거리, ROOT 기준
 const CHORDS = [
@@ -82,7 +86,23 @@ export function createGate(gapMs: number) {
   };
 }
 
+export interface CameraSounds {
+  // 배율 눈금을 지날 때. 숫자를 지나면 더 크게(true) 울린다
+  notch(onNumber: boolean): void;
+  shutter(): void;
+  // 사진이 올라오거나(true) 내려갈 때(false)
+  slide(up: boolean): void;
+  meteor(): void;
+  pick(pen: number): void;
+  // 펜을 긋거나 지우개(3)로 문지르는 동안. 빠를수록 커진다
+  draw(speed: number, pen: number): void;
+  lift(): void;
+  wipe(): void;
+  save(): void;
+}
+
 export interface Ambient {
+  readonly camera: CameraSounds;
   readonly supported: boolean;
   readonly on: boolean;
   setOn(on: boolean): void;
@@ -117,7 +137,11 @@ export function createAmbient(): Ambient {
   let streak = 0;
   let lastArrival = 0;
   let noise: AudioBuffer;
+  let penGain: GainNode;
+  let penTone: BiquadFilterNode;
   const typeGate = createGate(TYPE_GAP_MS);
+  const notchGate = createGate(NOTCH_GAP_MS);
+  const sparkleGate = createGate(PEN_SPARKLE_GAP_MS);
 
   function lfo(target: AudioParam, rate: number, depth: number) {
     const osc = ctx!.createOscillator();
@@ -192,6 +216,7 @@ export function createAmbient(): Ambient {
     noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
     noise.getChannelData(0).forEach((_, i, data) => { data[i] = Math.random() * 2 - 1; });
     buildPad();
+    buildPen();
   }
 
   // 음 하나: 빠르게 올라갔다 천천히 사라진다. bell이면 맑은 배음을 더한다
@@ -247,6 +272,97 @@ export function createAmbient(): Ambient {
   function ring(freqs: number[], gain: number, decay: number, when: number) {
     freqs.forEach((freq, i) => note(freq, { wave: 'sine', attack: 0.002, decay: decay / (1 + i * 0.3), gain: gain / (i + 1) }, when));
   }
+
+  // 스윽: 잡음의 높이를 옮기며 커졌다 사라진다
+  function sweep(from: number, to: number, gain: number, duration: number, when = 0) {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime + when;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(gain, t + duration * 0.35);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    env.connect(dry);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 0.9;
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(to, t + duration);
+    filter.connect(env);
+    const source = ctx.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    source.connect(filter);
+    source.start(t);
+    source.stop(t + duration);
+  }
+
+  // 펜이 종이를 스치는 소리는 긋는 내내 이어져야 해서, 늘 흐르는 잡음의 크기만 바꾼다
+  function buildPen() {
+    penGain = ctx!.createGain();
+    penGain.gain.value = 0;
+    penGain.connect(dry);
+    penTone = ctx!.createBiquadFilter();
+    penTone.type = 'bandpass';
+    penTone.Q.value = 0.9;
+    penTone.connect(penGain);
+    const source = ctx!.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    source.connect(penTone);
+    source.start();
+  }
+
+  const chime = (degree: number, octave: number, gain: number, decay: number, when = 0) => (
+    note(hz(SCALE[degree] + octave * 12), { ...VOICES.time, gain, decay }, when));
+
+  const camera: CameraSounds = {
+    notch(onNumber) {
+      if (!onNumber && !notchGate(performance.now())) return;
+      if (onNumber) click(1500, 0.8, 0.05, { body: 210 });
+      else click(2900, 0.32, 0.018);
+    },
+    shutter() {
+      // 거울이 올라가고, 셔터가 열렸다 닫힌다
+      click(700, 1, 0.05, { body: 150 });
+      sweep(1800, 4200, 0.5, 0.2, 0.06);
+      click(2300, 1, 0.035, { when: 0.27, body: 260 });
+      click(1300, 0.9, 0.06, { when: 0.36, body: 170 });
+      sweep(3600, 1500, 0.4, 0.2, 0.38);
+    },
+    slide(up) {
+      sweep(up ? 500 : 1700, up ? 1900 : 420, 0.7, up ? 0.42 : 0.36);
+      click(up ? 420 : 300, 0.6, 0.1, { when: up ? 0.4 : 0.3, body: up ? 130 : 95 });
+    },
+    meteor() {
+      sweep(5200, 1600, 0.16, 0.9);
+      chime(3, 4, 0.03, 1.6, 0.1);
+      chime(1, 4, 0.024, 1.8, 0.28);
+    },
+    pick(pen) {
+      click(2100, 0.7, 0.03, { body: 330 + pen * 60 });
+      click(3400, 0.45, 0.02, { when: 0.055 });
+    },
+    draw(speed, pen) {
+      if (!ctx || !on) return;
+      const t = ctx.currentTime;
+      penTone.frequency.setTargetAtTime((pen === 3 ? 1200 : 2600 + pen * 650) + speed * 500, t, 0.03);
+      penGain.gain.cancelScheduledValues(t);
+      penGain.gain.setTargetAtTime(Math.min(0.3, 0.05 + speed * 0.14), t, 0.02);
+      penGain.gain.setTargetAtTime(0, t + 0.07, 0.03); // 멈추면 저절로 잦아든다
+      if (pen === 2 && Math.random() < 0.3 && sparkleGate(performance.now())) chime(Math.floor(Math.random() * SCALE.length), 4, 0.018, 0.7);
+    },
+    lift() {
+      if (!ctx) return;
+      penGain.gain.cancelScheduledValues(ctx.currentTime);
+      penGain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+    },
+    wipe: () => [0, 0.11, 0.22].forEach((when, i) => sweep(i % 2 ? 1300 : 2000, i % 2 ? 2100 : 1200, 0.7, 0.12, when)),
+    save() {
+      click(1500, 0.7, 0.04, { body: 240 });
+      chime(0, 3, 0.16, 1.4, 0.08);
+      chime(3, 3, 0.14, 1.8, 0.2);
+    },
+  };
 
   function twinkle() {
     const semitone = SCALE[Math.floor(Math.random() * SCALE.length)] + 24 + 12 * Math.floor(Math.random() * 2);
@@ -308,6 +424,7 @@ export function createAmbient(): Ambient {
 
   return {
     supported,
+    camera,
     get on() {
       return on;
     },

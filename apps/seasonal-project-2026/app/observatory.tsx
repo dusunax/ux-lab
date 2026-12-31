@@ -3,6 +3,7 @@
 // 화면 마크업은 React가 한 번만 그리고, 별자리·패널 동작은 lib/의 바닐라 모듈이 DOM을 직접 다룬다.
 // 이 컴포넌트는 상태가 없어서 다시 렌더링되지 않으므로 둘이 부딪히지 않는다.
 import { useEffect } from 'react';
+import Camera from './camera';
 
 // Lucide의 telescope 아이콘(ISC 라이선스, https://lucide.dev/icons/telescope)
 const Telescope = () => (
@@ -72,7 +73,12 @@ export default function Observatory() {
                 <textarea id="journal" spellCheck={false} maxLength={10000} placeholder="3월에 처음으로 혼자 여행을 갔다…"></textarea>
               </div>
               <footer className="actions">
-                <button id="sample" type="button">예시 보기</button>
+                <button id="cam-btn" type="button" className="cta" aria-haspopup="dialog">
+                  <svg className="btn-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                    <path d="M2 5h3l1.2-2h3.6L11 5h3v8H2zM10.3 8.8a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  사진 찍기
+                </button>
                 <button id="clear" type="button" className="danger">
                   <svg className="btn-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
@@ -248,6 +254,15 @@ export default function Observatory() {
               </div>
             </div>
             <div className="sky-tools">
+              <button id="cam-sky-btn" type="button" className="sky-btn cam-sky-btn" aria-label="사진 찍기" aria-haspopup="dialog">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.2-2h3.6L11 5h3v8H2zM10.3 8.8a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0" /></svg>
+              </button>
+              <button id="clist-btn" type="button" className="sky-btn" aria-label="별자리 목록" aria-expanded="false" aria-controls="clist">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12l3.5-6 4 3L13 3.5" /><circle cx="3" cy="12" r="1.3" /><circle cx="6.5" cy="6" r="1.3" /><circle cx="10.5" cy="9" r="1.3" /><circle cx="13" cy="3.5" r="1.3" /></svg>
+              </button>
+              <button id="sample" type="button" className="sky-btn" aria-label="예시 보기" title="예시 보기">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5M6 8.5h4M6 11h4" /></svg>
+              </button>
               <button id="fullscreen" type="button" className="sky-btn" aria-label="밤하늘 전체 화면" aria-pressed="false">
                 <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>
                 <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" /></svg>
@@ -256,9 +271,6 @@ export default function Observatory() {
               <button id="sound" type="button" className="sky-btn" aria-label="배경음" aria-pressed="false">
                 <svg className="icon-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 6l4 4M15 6l-4 4" /></svg>
                 <svg className="icon-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11.5 5.5a3.5 3.5 0 0 1 0 5M13.5 3.5a6.5 6.5 0 0 1 0 9" /></svg>
-              </button>
-              <button id="clist-btn" type="button" className="sky-btn" aria-label="별자리 목록" aria-expanded="false" aria-controls="clist">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12l3.5-6 4 3L13 3.5" /><circle cx="3" cy="12" r="1.3" /><circle cx="6.5" cy="6" r="1.3" /><circle cx="10.5" cy="9" r="1.3" /><circle cx="13" cy="3.5" r="1.3" /></svg>
               </button>
               <button id="panel-btn" type="button" className="sky-btn panel-btn" aria-label="조종 패널" aria-haspopup="dialog">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12M2 11h12" /><circle cx="10.5" cy="5" r="2" /><circle cx="5.5" cy="11" r="2" /></svg>
@@ -295,6 +307,7 @@ export default function Observatory() {
                 <button id="guide-next" type="button"></button>
               </div>
             </section>
+            <Camera />
             <dialog id="panel-pop" className="panel-pop" aria-label="조종 패널"></dialog>
             <section id="clist" className="clist" aria-labelledby="clist-title" hidden>
               <header>
