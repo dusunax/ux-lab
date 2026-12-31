@@ -4,7 +4,7 @@ import { $ } from '../dom';
 import type { SkySnapshot } from '../sky/constellation';
 import { bindSwitch } from '../ui/panel';
 import { createEyepiece, FRAME, GLASS_RADIUS, NUMBER_RADIUS, radians, STEP_ANGLE } from './eyepiece';
-import { type Aim, clamp, clampAim, LAST_STEP, magnify, meteorDelay, nextNumber, POWERS, stepFor, VIEW_RADIUS, zoomTo } from './lens';
+import { type Aim, clamp, clampAim, magnify, meteorDelay, nextNumber, POWERS, stepFor, VIEW_RADIUS, zoomTo } from './lens';
 import { initPrint } from './print';
 import { type Meteor, newMeteor, normalize, paintMeteor, paintSky, pen2d } from './sky';
 
