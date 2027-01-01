@@ -4,11 +4,19 @@
 
 배포: https://seasonal-project-2026.vercel.app
 
+- [영상으로 보기](#영상으로-보기)
 - [실행](#실행)
 - [동작](#동작)
 - [LLM 엔진](#llm-엔진)
 - [디자인](#디자인)
 - [구조](#구조)
+
+## 영상으로 보기
+
+| 앱 소개 | 사진 찍기 |
+| :---: | :---: |
+| [![앱 소개 쇼츠: 이름 붙은 별자리 네 개가 뜬 밤하늘](./docs/promo/shorts-intro.webp)](https://www.youtube.com/shorts/UyYwfazBEI4) | [![사진 찍기 쇼츠: "2026년 잘 살았다"라고 쓴 밤하늘 폴라로이드](./docs/promo/shorts-photo.webp)](https://www.youtube.com/shorts/Feq_Cf1FDOs) |
+| [▶ 유튜브 쇼츠](https://www.youtube.com/shorts/UyYwfazBEI4) | [▶ 유튜브 쇼츠](https://www.youtube.com/shorts/Feq_Cf1FDOs) |
 
 ## 실행
 
