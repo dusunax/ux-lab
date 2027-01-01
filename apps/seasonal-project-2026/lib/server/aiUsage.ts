@@ -1,4 +1,4 @@
-// AI 분석 설정과 사용량(서버 전용). 설계는 docs/llm-plan.md의 "저장 구조"에 있다.
+// AI 분석 설정과 사용량(서버 전용). 설계는 docs/llm-engine.md의 "저장 구조"에 있다.
 //   (:User {aiOnAt})                사용자가 AI 분석을 켠 시각. 없으면 꺼져 있어 글을 AI에 보내지 않는다
 //   (:User {aiDate, aiSentences})  오늘 보낸 문장 수. 한도를 지키는 데만 쓰고 지난 날짜는 남기지 않는다
 //   (:AiLog {date, users, limitUsers, requests, failures, sentences, chars, tokens, durationMs})

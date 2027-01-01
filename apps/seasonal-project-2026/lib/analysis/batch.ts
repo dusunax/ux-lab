@@ -1,4 +1,4 @@
-// AI에 한 번에 보내는 양. 서버가 20초 안에 답을 받도록 정했다(docs/llm-plan.md의 "한 번에 보내는 양").
+// AI에 한 번에 보내는 양. 서버가 20초 안에 답을 받도록 정했다(docs/llm-engine.md의 "한 번에 보내는 양").
 // 브라우저가 이만큼씩 나누고, 서버도 같은 값으로 확인한다.
 export const MAX_SENTENCES = 40;
 export const FIRST_SENTENCES = 10; // 첫 결과를 빨리 보여 주려고 첫 묶음만 줄인다
