@@ -1,4 +1,4 @@
-// 임베딩 모델의 한국어 의미 검색 품질을 eval-set.json으로 잰다. 쓰는 법: OPENROUTER_API_KEY=… node evaluate.mjs 결과폴더 [모델 이름을 고르는 정규식] [재정렬 모델]
+// 임베딩 모델의 한국어 의미 검색 품질을 eval-set.json으로 잰다. 쓰는 법은 README.md의 "평가 실행"에 있다.
 // 외부로 보내는 글은 eval-set.json의 지어낸 문장뿐이다.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
