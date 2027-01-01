@@ -1,10 +1,8 @@
 # 밤하늘 이어보기 (seasonal-project-2026)
 
-한 해를 돌아보며 쓴 글을 밤하늘의 별과 별자리로 보여 주는 2026 연말 회고용 웹앱이다.
+한 해를 돌아보며 쓴 글을 밤하늘의 별과 별자리로 보여 주는 2026 연말 회고용 웹앱이다. 지식 그래프에 감성을 담아 작은 천문대에 들른 듯한 경험을 표현했다.
 
-- 별(노드): 글에서 추출한 시간·감정·사람·장소 등의 단어
-- 선(엣지): 같은 문장에 나온 단어 사이의 관계
-- 별자리: 선으로 이어진 별들을 묶어 이름을 붙인 것
+글 속 시간, 사람, 장소, 감정의 관계를 Force-directed Graph로 그리고, 별마다 소리를 입혔다. 밤하늘을 사진으로 찍어 꾸미고 저장할 수 있다. 로그인 후 여러 글들을 저장하고 AI 분석과 의미 검색을 쓸 수 있다.
 
 배포: https://seasonal-project-2026.vercel.app
 
@@ -17,6 +15,7 @@
   - [기술 스택](#기술-스택)
   - [구조](#구조)
   - [실행](#실행)
+  - [주요 PR](#주요-pr)
 
 ## 소개
 
@@ -129,3 +128,13 @@ pnpm --filter @ux-lab/seasonal-project-2026 test
 |---|---|---|
 | 로그인, 글 여러 개 쓰기, 다른 기기에서 이어 쓰기 | Neo4j 저장소, Google 로그인 | [저장소와 로그인 설정](docs/remote-storage.md#저장소와-로그인-설정) |
 | AI 분석, 별들에게 물어보기 | 위의 값과 OpenRouter API 키, 모델 이름 | [LLM 엔진 활성화 절차](docs/llm-engine.md#활성화-절차) |
+
+### 주요 PR
+
+- [#133 의미 검색](https://github.com/dusunax/ux-lab/pull/133): 질문에서 결과까지의 처리 흐름, 검색 정확도, 시연 영상
+- [#124 AI 분석의 반어·감정 인식](https://github.com/dusunax/ux-lab/pull/124): 앞 문장을 함께 보냈을 때의 전후 비교, 참고 논문
+- [#125 AI 분석 응답 시간](https://github.com/dusunax/ux-lab/pull/125): 첫 결과까지 걸린 시간의 전후 비교, 요청 분할 기준
+- [#103 그래프 저장소](https://github.com/dusunax/ux-lab/pull/103): 초기 그래프 모델과 ERD, 저장·동기화 규칙
+- [#111 밤하늘 렌더링](https://github.com/dusunax/ux-lab/pull/111): 별이 많을 때의 fps 전후 비교, 원인별 개선
+- [#113 기기 간 저장 충돌](https://github.com/dusunax/ux-lab/pull/113): 버전 비교로 덮어쓰기를 막는 방법, 참고한 서비스
+- [#128 첫 방문 안내](https://github.com/dusunax/ux-lab/pull/128): 직접 써 보며 익히는 단계 구성과 근거, 시연 영상
